@@ -21,7 +21,8 @@ Compact reference for understanding the game, navigating the codebase, and keepi
   - **FLUSH:** Discard unlocked dice and redraw (costs 1 turn).
   - **SUBMIT WORD:** Scores left-to-right with chime + pop animation, discards used dice, checks Glass shatter, and draws/rolls the next turn.
 - **Dictionary mode:** `DICT: FREE` (accepts any 2+ unused letters) or `DICT: ONLINE` (checks `api.dictionaryapi.dev` with a 2.5s timeout fallback that accepts the word offline).
-- **Shake-to-Roll:** Uses `DeviceMotionEvent` on mobile (with iOS permission prompt via the status badge).
+- **Shake-to-Roll:** Uses `DeviceMotionEvent` on mobile (iOS permission prompt via status badge). Tuned to require **3 firm peaks** (`> 17.5 m/s²`) within 700ms so lowering/tilting the phone won't accidentally roll; paused while splash, tutorial, or modals are open.
+- **Splash & Persistence:** Auto-saves active runs to `localStorage` (`clatter_save_v1`) so the splash screen offers `CONTINUE GAME` alongside `NEW GAME`. Starting a new game launches a 5-step tutorial with a `SKIP` button.
 
 ### Scoring Formula
 `total = pts * mult`
@@ -45,17 +46,20 @@ Clatter/
 │   ├── base.css        # Theme variables, resets, #app shell, button states, HUD, status pills
 │   ├── rack.css        # Word rack card, tiles, callout animation, 5 .mat-* material styles
 │   ├── tray.css        # 3D felt tray, mode banner, toast, die slot/shadow/ring/lock, cube faces
-│   └── controls.css    # Footer tool/action buttons and modals (Set, Pouch, End)
+│   ├── controls.css    # Footer tool/action buttons and modals (Set, Pouch, End)
+│   └── overlay.css     # Splash screen and 5-step tutorial overlay
 └── js/
     ├── constants.js    # LETTER_PTS, LEN_TABLE, MAT_META, FACE_ROT, makeStarterPouch()
     ├── state.js        # Shared mutable state, dictCache, cached DOM refs, showToast, shuffle
-    ├── audio.js        # SoundFX class (Web Audio synth + haptics) and sfx singleton
-    ├── physics.js      # 3D die DOM builder, tray bounds, rebuild/apply/sync, roll & RAF physics loop
+    ├── audio.js        # Procedural wooden dice SoundFX (cup rattle, felt thud, wood clacks) + compressor
+    ├── physics.js      # Solid 3D wooden dice (inner core planes, dynamic shading), roll & collision loop
     ├── scoring.js      # computeScorePreview, validateWord, updateRackHeader, renderRack
     ├── game.js         # drawUpToSeven, startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked
     ├── ui.js           # updateHUD, openSetModal, openPouchModal, openEndModal
-    ├── shake.js        # DeviceMotion shake-to-roll sensor and badge status
-    └── main.js         # Event delegation, resize listener, window.onload bootstrap
+    ├── shake.js        # Multi-peak DeviceMotion shake-to-roll sensor + active-play guard
+    ├── save.js         # localStorage save/load/clear for continuing runs
+    ├── tutorial.js     # 5-step how-to-play overlay with Back/Next/Skip
+    └── main.js         # Event delegation, splash/tutorial wiring, resize listener, window.onload bootstrap
 ```
 
 ## Working Rules & Token-Saving Tips

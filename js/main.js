@@ -1,13 +1,86 @@
-// Event delegation and application entry point
+// Event delegation, splash screen, tutorial wiring, and application entry point
 
 import { FACE_ROT } from './constants.js';
 import { state, elTray, elRack, showToast } from './state.js';
 import { sfx } from './audio.js';
-import { physicsList, rebuildTrayDice, applyDieTransform, syncDieClasses, physicsStep } from './physics.js';
+import { physicsList, rebuildTrayDice, applyDieTransform, syncDieClasses, triggerPhysicsRoll, physicsStep } from './physics.js';
 import { renderRack } from './scoring.js';
 import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js';
-import { updateHUD, openSetModal, openPouchModal } from './ui.js';
-import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents } from './shake.js';
+import { updateHUD, openSetModal, openPouchModal, openEndModal } from './ui.js';
+import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js';
+import { saveRun, loadSaveMeta, applySaveData } from './save.js';
+import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js';
+
+const elSplash = document.getElementById('splash-overlay');
+
+function isSplashOpen() {
+  return !elSplash.classList.contains('hidden');
+}
+
+function isAnyModalOpen() {
+  return (
+    document.getElementById('modal-set').classList.contains('open') ||
+    document.getElementById('modal-pouch').classList.contains('open') ||
+    document.getElementById('modal-end').classList.contains('open')
+  );
+}
+
+function syncDictButton() {
+  document.getElementById('btn-dict').textContent = state.dictMode === 'free' ? 'DICT: FREE' : 'DICT: ONLINE';
+}
+
+function setupSplash() {
+  const saved = loadSaveMeta();
+  const btnCont = document.getElementById('btn-splash-continue');
+  const metaEl = document.getElementById('splash-save-meta');
+
+  if (saved) {
+    btnCont.style.display = 'flex';
+    const status = saved.score >= saved.target ? 'Cleared • Next ready' : `${saved.turns} turn${saved.turns === 1 ? '' : 's'} left`;
+    metaEl.textContent = `ENC ${saved.encounter} • ${saved.score}/${saved.target} • ${status}`;
+  } else {
+    btnCont.style.display = 'none';
+  }
+
+  btnCont.addEventListener('click', () => {
+    sfx.unlock();
+    sfx.playClick();
+    const latest = loadSaveMeta();
+    if (!latest) {
+      startNewGameWithTutorial();
+      return;
+    }
+    applySaveData(latest);
+    syncDictButton();
+    elSplash.classList.add('hidden');
+    rebuildTrayDice();
+    renderRack();
+    updateHUD();
+    if (state.score >= state.target) {
+      openEndModal(true);
+    } else {
+      showToast(`Resumed ENC ${state.encounter}`);
+    }
+  });
+
+  document.getElementById('btn-splash-new').addEventListener('click', () => {
+    sfx.unlock();
+    sfx.playClick();
+    startNewGameWithTutorial();
+  });
+}
+
+function startNewGameWithTutorial() {
+  elSplash.classList.add('hidden');
+  startNewRun(false);
+  openTutorial(() => {
+    triggerPhysicsRoll(false);
+    saveRun();
+  });
+}
+
+// Only allow shake-to-roll while actively looking at the tray
+setShakeGuard(() => !isSplashOpen() && !isTutorialOpen() && !isAnyModalOpen());
 
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
 
@@ -22,6 +95,7 @@ elTray.addEventListener('click', (e) => {
   if (state.mode === 'lock') {
     die.locked = !die.locked;
     syncDieClasses();
+    saveRun();
     return;
   }
   if (state.mode === 'set' && state.setTokens > 0) {
@@ -107,10 +181,11 @@ document.getElementById('btn-flush').addEventListener('click', flushDice);
 document.getElementById('btn-roll').addEventListener('click', rerollUnlocked);
 document.getElementById('btn-submit').addEventListener('click', submitWord);
 
-document.getElementById('btn-dict').addEventListener('click', (e) => {
+document.getElementById('btn-dict').addEventListener('click', () => {
   sfx.playClick();
   state.dictMode = state.dictMode === 'free' ? 'online' : 'free';
-  e.currentTarget.textContent = state.dictMode === 'free' ? 'DICT: FREE' : 'DICT: ONLINE';
+  syncDictButton();
+  saveRun();
   renderRack();
 });
 
@@ -133,7 +208,7 @@ document.getElementById('btn-sensor').addEventListener('click', async () => {
       setSensorBadge('blocked', 'SHAKE: BLOCKED');
     }
   } else {
-    showToast(getMotionEvents() > 0 ? 'Shake your phone to roll!' : 'Sensors blocked in iframe — use ROLL');
+    showToast(getMotionEvents() > 0 ? 'Give phone a firm shake to roll!' : 'Sensors blocked in iframe — use ROLL');
   }
 });
 
@@ -149,9 +224,9 @@ document.getElementById('set-grid').addEventListener('click', (e) => {
     p.die.topFace = faceIdx;
     const rot = FACE_ROT[faceIdx];
     p.targetRx = rot.rx; p.targetRy = rot.ry;
-    p.rx = rot.rx; p.ry = rot.ry; p.rz = 0;
+    p.rx = rot.rx; p.ry = rot.ry; p.rz = p.targetRz || 0;
     applyDieTransform(p);
-    sfx.playBounce(p.die.material, 0.5);
+    sfx.playBounce(p.die.material, 0.55);
   }
   state.setTokens--;
   state.mode = 'spell';
@@ -159,6 +234,7 @@ document.getElementById('set-grid').addEventListener('click', (e) => {
   document.getElementById('modal-set').classList.remove('open');
   renderRack();
   updateHUD();
+  saveRun();
   showToast('Die face set!');
 });
 
@@ -169,14 +245,18 @@ document.getElementById('btn-close-set').addEventListener('click', () => {
 });
 
 document.getElementById('btn-next').addEventListener('click', () => startEncounter(state.encounter + 1));
-document.getElementById('btn-new').addEventListener('click', startNewRun);
+document.getElementById('btn-new').addEventListener('click', () => {
+  document.getElementById('modal-end').classList.remove('open');
+  startNewGameWithTutorial();
+});
 
 window.addEventListener('resize', () => {
-  if (!state.isRolling) rebuildTrayDice();
+  if (!state.isRolling && !isSplashOpen()) rebuildTrayDice();
 });
 
 window.onload = function () {
   initShakeSensor();
-  startNewRun();
+  bindTutorialEvents();
+  setupSplash();
   requestAnimationFrame(physicsStep);
 };

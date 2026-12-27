@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/rack.css" />
   <link rel="stylesheet" href="css/tray.css" />
   <link rel="stylesheet" href="css/controls.css" />
+  <link rel="stylesheet" href="css/overlay.css" />
 </head>
 <body>
   <div id="app">
@@ -136,6 +137,46 @@
         <p id="end-sub" class="end-sub"></p>
         <button id="btn-next" class="btn end-btn-primary">NEXT ENCOUNTER →</button>
         <button id="btn-new" class="btn end-btn-sec">NEW RUN (ENC 1)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INITIAL SPLASH SCREEN -->
+  <div id="splash-overlay" class="splash-overlay">
+    <div class="splash-card">
+      <div class="splash-dice-row" aria-hidden="true">
+        <div class="splash-die mat-wood">C</div>
+        <div class="splash-die mat-ivory">L</div>
+        <div class="splash-die mat-brass">A</div>
+        <div class="splash-die mat-wood">T</div>
+      </div>
+      <h1 class="splash-title">CLATTER</h1>
+      <p class="splash-sub">3D Wooden Letter-Dice Roguelike</p>
+      <div class="splash-actions">
+        <button id="btn-splash-continue" class="btn splash-btn-continue" style="display:none;">
+          <span>CONTINUE GAME</span>
+          <small id="splash-save-meta"></small>
+        </button>
+        <button id="btn-splash-new" class="btn splash-btn-new">NEW GAME</button>
+      </div>
+      <div class="splash-foot">Tap or shake firmly to roll</div>
+    </div>
+  </div>
+
+  <!-- STEP-BY-STEP TUTORIAL OVERLAY -->
+  <div id="tut-backdrop" class="tut-backdrop">
+    <div class="tut-card">
+      <div class="tut-top">
+        <span id="tut-step-lbl" class="tut-step-lbl">HOW TO PLAY • 1 / 5</span>
+        <button id="tut-skip" class="btn tut-skip">SKIP ✕</button>
+      </div>
+      <div id="tut-emoji" class="tut-emoji">🎲</div>
+      <h2 id="tut-title" class="tut-title">Welcome to Clatter!</h2>
+      <div id="tut-body" class="tut-body"></div>
+      <div id="tut-dots" class="tut-dots"></div>
+      <div class="tut-nav">
+        <button id="tut-back" class="btn tut-btn-back">← Back</button>
+        <button id="tut-next" class="btn tut-btn-next">NEXT →</button>
       </div>
     </div>
   </div>

@@ -1,12 +1,26 @@
-// Mobile DeviceMotion shake-to-roll sensor handling
+// Mobile DeviceMotion shake-to-roll sensor (tuned to prevent accidental rolls)
 
 import { state } from './state.js';
 import { sfx } from './audio.js';
 import { rerollUnlocked } from './game.js';
 
+// Tuning knobs: require an intentional multi-peak shake, not a gentle lower/tilt
+const SHAKE_THRESHOLD = 17.5;    // m/s² linear acceleration per peak
+const REQUIRED_PEAKS = 3;        // distinct strong jolts needed
+const PEAK_WINDOW_MS = 700;      // window to accumulate those peaks
+const MIN_PEAK_GAP_MS = 95;      // debounce so one bump doesn't count twice
+const ROLL_COOLDOWN_MS = 1200;   // minimum time between shake rolls
+
 let gx = 0, gy = 0, gz = 0, gInit = false;
 let motionEvents = 0;
 let lastShakeTs = 0;
+let lastPeakTs = 0;
+let peakTimes = [];
+let shakeEnabledCheck = () => true;
+
+export function setShakeGuard(fn) {
+  shakeEnabledCheck = fn;
+}
 
 export function getMotionEvents() {
   return motionEvents;
@@ -30,18 +44,42 @@ export function handleMotion(e) {
   } else if (accG) {
     const ax = accG.x || 0, ay = accG.y || 0, az = accG.z || 0;
     if (!gInit) { gx = ax; gy = ay; gz = az; gInit = true; }
-    gx = 0.8 * gx + 0.2 * ax;
-    gy = 0.8 * gy + 0.2 * ay;
-    gz = 0.8 * gz + 0.2 * az;
+    // Faster low-pass tracks normal tilting/lowering so it isn't misread as a shake
+    gx = 0.72 * gx + 0.28 * ax;
+    gy = 0.72 * gy + 0.28 * ay;
+    gz = 0.72 * gz + 0.28 * az;
     mag = Math.hypot(ax - gx, ay - gy, az - gz);
   }
 
   const now = Date.now();
-  if (mag > 11.5 && now - lastShakeTs > 700) {
-    lastShakeTs = now;
-    sfx.unlock();
-    if (!state.isRolling && !state.isScoring && state.rerolls > 0) {
-      rerollUnlocked();
+  if (now - lastShakeTs < ROLL_COOLDOWN_MS) {
+    peakTimes = [];
+    return;
+  }
+
+  // Only count peaks when the player is actively on the board
+  if (!shakeEnabledCheck()) {
+    peakTimes = [];
+    return;
+  }
+
+  if (mag > SHAKE_THRESHOLD && now - lastPeakTs >= MIN_PEAK_GAP_MS) {
+    lastPeakTs = now;
+    peakTimes.push(now);
+    peakTimes = peakTimes.filter(t => now - t <= PEAK_WINDOW_MS);
+
+    if (peakTimes.length >= REQUIRED_PEAKS) {
+      peakTimes = [];
+      lastShakeTs = now;
+      sfx.unlock();
+      if (!state.isRolling && !state.isScoring && state.rerolls > 0) {
+        rerollUnlocked();
+      }
+    }
+  } else {
+    // Drop stale peaks promptly
+    if (peakTimes.length && now - peakTimes[0] > PEAK_WINDOW_MS) {
+      peakTimes = peakTimes.filter(t => now - t <= PEAK_WINDOW_MS);
     }
   }
 }

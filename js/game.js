@@ -6,6 +6,7 @@ import { sfx } from './audio.js';
 import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js';
 import { computeScorePreview, renderRack } from './scoring.js';
 import { updateHUD, openEndModal } from './ui.js';
+import { saveRun, clearSave } from './save.js';
 
 export function drawUpToSeven() {
   while (state.hand.length < 7) {
@@ -20,7 +21,7 @@ export function drawUpToSeven() {
   }
 }
 
-export function startEncounter(num) {
+export function startEncounter(num, autoRoll = true) {
   state.encounter = num;
   state.target = num === 1 ? 250 : Math.round(250 + (num - 1) * 190);
   state.score = 0;
@@ -44,14 +45,18 @@ export function startEncounter(num) {
   rebuildTrayDice();
   renderRack();
   updateHUD();
-  setTimeout(() => triggerPhysicsRoll(false), 120);
+  saveRun();
+  if (autoRoll) {
+    setTimeout(() => triggerPhysicsRoll(false), 120);
+  }
 }
 
-export function startNewRun() {
+export function startNewRun(autoRoll = true) {
+  clearSave();
   state.pouch = makeStarterPouch();
   state.hand = [];
   state.discard = [];
-  startEncounter(1);
+  startEncounter(1, autoRoll);
 }
 
 export async function submitWord() {
@@ -117,11 +122,13 @@ export async function submitWord() {
   // Check win / lose
   if (state.score >= state.target) {
     sfx.playVictory();
+    saveRun();
     openEndModal(true);
     updateHUD();
     return;
   }
   if (state.turns <= 0) {
+    clearSave();
     openEndModal(false);
     updateHUD();
     return;
@@ -133,6 +140,7 @@ export async function submitWord() {
   rebuildTrayDice();
   renderRack();
   updateHUD();
+  saveRun();
   setTimeout(() => triggerPhysicsRoll(false), 180);
 }
 
@@ -149,6 +157,7 @@ export function flushDice() {
   state.selectedRackId = null;
   state.turns--;
   if (state.turns <= 0) {
+    clearSave();
     openEndModal(false);
     updateHUD();
     return;
@@ -158,6 +167,7 @@ export function flushDice() {
   rebuildTrayDice();
   renderRack();
   updateHUD();
+  saveRun();
   showToast('Flushed unlocked dice (-1 Turn)');
   setTimeout(() => triggerPhysicsRoll(false), 140);
 }
@@ -170,4 +180,5 @@ export function rerollUnlocked() {
   state.rerolls--;
   triggerPhysicsRoll(true);
   updateHUD();
+  saveRun();
 }
