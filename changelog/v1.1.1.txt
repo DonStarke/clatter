@@ -1,0 +1,4 @@
+Clatter v1.1.1 — Fix Mobile Cache Mismatch on Upgrade
+
+- Added ?v=1.1.1 cache-busting query strings to all internal ES module imports across js/*.js so returning players (e.g. Chrome on Pixel 9) never load a stale cached v1.0.0 js/physics.js alongside the new v1.1.x js/main.js.
+- Prevents the module-export mismatch error that left the splash screen NEW GAME button unresponsive on warm caches.

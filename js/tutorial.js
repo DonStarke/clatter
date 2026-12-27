@@ -1,6 +1,6 @@
 // Step-by-step interactive tutorial overlay with Skip button
 
-import { sfx } from './audio.js';
+import { sfx } from './audio.js?v=1.1.1';
 
 const STEPS = [
   {

@@ -1,7 +1,7 @@
 // Scoring calculation, dictionary validation, and word rack rendering
 
-import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js';
-import { state, dictCache, elRack, showToast } from './state.js';
+import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js?v=1.1.1';
+import { state, dictCache, elRack, showToast } from './state.js?v=1.1.1';
 
 export function computeScorePreview(ids) {
   if (ids.length === 0) return { word: '', pts: 0, mult: 1, total: 0, steps: [] };

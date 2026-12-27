@@ -1,15 +1,15 @@
 // Event delegation, splash screen, tutorial wiring, and application entry point
 
-import { APP_VERSION } from './constants.js';
-import { state, elRack, showToast } from './state.js';
-import { sfx } from './audio.js';
-import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, setDieFace, handleTrayResize } from './physics.js';
-import { renderRack } from './scoring.js';
-import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js';
-import { updateHUD, openSetModal, openPouchModal, openEndModal } from './ui.js';
-import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js';
-import { saveRun, loadSaveMeta, applySaveData } from './save.js';
-import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js';
+import { APP_VERSION } from './constants.js?v=1.1.1';
+import { state, elRack, showToast } from './state.js?v=1.1.1';
+import { sfx } from './audio.js?v=1.1.1';
+import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, setDieFace, handleTrayResize } from './physics.js?v=1.1.1';
+import { renderRack } from './scoring.js?v=1.1.1';
+import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js?v=1.1.1';
+import { updateHUD, openSetModal, openPouchModal, openEndModal } from './ui.js?v=1.1.1';
+import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js?v=1.1.1';
+import { saveRun, loadSaveMeta, applySaveData } from './save.js?v=1.1.1';
+import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js?v=1.1.1';
 
 const elSplash = document.getElementById('splash-overlay');
 

@@ -1,12 +1,12 @@
 // Core encounter lifecycle and turn actions (draw, submit, flush, reroll)
 
-import { makeStarterPouch } from './constants.js';
-import { state, elRack, showToast, shuffle } from './state.js';
-import { sfx } from './audio.js';
-import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js';
-import { computeScorePreview, renderRack } from './scoring.js';
-import { updateHUD, openEndModal } from './ui.js';
-import { saveRun, clearSave } from './save.js';
+import { makeStarterPouch } from './constants.js?v=1.1.1';
+import { state, elRack, showToast, shuffle } from './state.js?v=1.1.1';
+import { sfx } from './audio.js?v=1.1.1';
+import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.1.1';
+import { computeScorePreview, renderRack } from './scoring.js?v=1.1.1';
+import { updateHUD, openEndModal } from './ui.js?v=1.1.1';
+import { saveRun, clearSave } from './save.js?v=1.1.1';
 
 export function drawUpToSeven() {
   while (state.hand.length < 7) {

@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js';
-import { state, elTray } from './state.js';
-import { sfx } from './audio.js';
-import { renderRack } from './scoring.js';
-import { updateHUD } from './ui.js';
+import { LETTER_PTS } from './constants.js?v=1.1.1';
+import { state, elTray } from './state.js?v=1.1.1';
+import { sfx } from './audio.js?v=1.1.1';
+import { renderRack } from './scoring.js?v=1.1.1';
+import { updateHUD } from './ui.js?v=1.1.1';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,7 +17,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js';
+} from './materials3d.js?v=1.1.1';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
