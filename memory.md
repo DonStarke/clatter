@@ -15,7 +15,7 @@ Compact reference for understanding the game, navigating the codebase, and keepi
 
 ## What the Game Is
 
-**Clatter** (v3) is a portrait-first, mobile-friendly **3D letter-dice roguelike** built with vanilla HTML, CSS 3D transforms, ES modules, and procedural Web Audio (no build step, no external dependencies).
+**Clatter** (v3) is a portrait-first, mobile-friendly **3D letter-dice roguelike** built with vanilla HTML/CSS, ES modules, **Three.js + cannon-es** (via CDN import map), and procedural Web Audio (zero build step).
 
 ### Core Loop
 - You start each run with a **12-die pouch** (3 vowel dice + 9 balanced dice across 5 materials).
@@ -54,14 +54,15 @@ Clatter/
 ├── css/
 │   ├── base.css        # Theme variables, resets, #app shell, button states, HUD, status pills
 │   ├── rack.css        # Word rack card, tiles, callout animation, 5 .mat-* material styles
-│   ├── tray.css        # 3D felt tray, mode banner, toast, die slot/shadow/ring/lock, cube faces
+│   ├── tray.css        # Full-bleed WebGL #tray-canvas container, mode banner, toast
 │   ├── controls.css    # Footer tool/action buttons and modals (Set, Pouch, End)
 │   └── overlay.css     # Splash screen and 5-step tutorial overlay
 └── js/
     ├── constants.js    # APP_VERSION, LETTER_PTS, LEN_TABLE, MAT_META, FACE_ROT, makeStarterPouch()
     ├── state.js        # Shared mutable state, dictCache, cached DOM refs, showToast, shuffle
     ├── audio.js        # Procedural wooden dice SoundFX (cup rattle, felt thud, wood clacks) + compressor
-    ├── physics.js      # Solid 3D wooden dice (inner core planes, dynamic shading), roll & collision loop
+    ├── materials3d.js  # Procedural PBR textures/materials, studio env map, engraved 512x512 die faces
+    ├── physics.js      # Three.js WebGL tray & beveled dice + cannon-es rigid-body physics, raycasting
     ├── scoring.js      # computeScorePreview, validateWord, updateRackHeader, renderRack
     ├── game.js         # drawUpToSeven, startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked
     ├── ui.js           # updateHUD, openSetModal, openPouchModal, openEndModal

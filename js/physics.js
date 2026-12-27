@@ -1,320 +1,830 @@
-// CSS 3D solid wooden dice DOM creation and bouncy tray physics loop
+// Real 3D Dice Engine: Three.js (WebGL) rendering + cannon-es rigid-body physics
 
-import { LETTER_PTS, MAT_META, FACE_ROT } from './constants.js';
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import * as CANNON from 'cannon-es';
+
+import { LETTER_PTS } from './constants.js';
 import { state, elTray } from './state.js';
 import { sfx } from './audio.js';
 import { renderRack } from './scoring.js';
 import { updateHUD } from './ui.js';
+import {
+  createStudioEnvMap,
+  getFeltTextures,
+  getWoodTextures,
+  getDieFaceTexture,
+  createDieBodyMaterial,
+  createDieFaceMaterial,
+  getLockBadgeTexture
+} from './materials3d.js';
 
-export let physicsList = []; // { die, el, cubeEl, shadowEl, x, y, z, vx, vy, vz, rx, ry, rz, vrx, vry, vrz, targetRx, targetRy, targetRz, settled }
-let lastTs = 0;
-let lastClackTs = 0;
+export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
-// Subtle unit normals for faces 0..5 in cube local space (matches .face-0..5)
-const FACE_NORMALS = [
-  [0, 0, 1],   // 0: Front
-  [0, 0, -1],  // 1: Back
-  [1, 0, 0],   // 2: Right
-  [-1, 0, 0],  // 3: Left
-  [0, -1, 0],  // 4: Top
-  [0, 1, 0]    // 5: Bottom
+const DIE_SIZE = 1.05;
+const DIE_HALF = DIE_SIZE / 2;
+const DIE_RADIUS = 0.11;
+const FACE_PLANE_SIZE = DIE_SIZE * 0.82;
+const WALL_HEIGHT = 0.72;
+const WALL_THICKNESS = 0.56;
+const FIXED_DT = 1 / 60;
+
+// Face index (0..5) matches constants.js and starter pouch order
+const FACE_DEFS = [
+  { normal: new THREE.Vector3(0, 0, 1),  pos: [0, 0, DIE_HALF + 0.002],   rot: [0, 0, 0] },            // 0: Front
+  { normal: new THREE.Vector3(0, 0, -1), pos: [0, 0, -DIE_HALF - 0.002],  rot: [0, Math.PI, 0] },      // 1: Back
+  { normal: new THREE.Vector3(1, 0, 0),  pos: [DIE_HALF + 0.002, 0, 0],   rot: [0, Math.PI / 2, 0] },  // 2: Right
+  { normal: new THREE.Vector3(-1, 0, 0), pos: [-DIE_HALF - 0.002, 0, 0],  rot: [0, -Math.PI / 2, 0] }, // 3: Left
+  { normal: new THREE.Vector3(0, 1, 0),  pos: [0, DIE_HALF + 0.002, 0],   rot: [-Math.PI / 2, 0, 0] }, // 4: Top
+  { normal: new THREE.Vector3(0, -1, 0), pos: [0, -DIE_HALF - 0.002, 0],  rot: [Math.PI / 2, 0, 0] }   // 5: Bottom
 ];
 
-export function buildDieDOM(die) {
-  const meta = MAT_META[die.material] || MAT_META.wood;
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+const tmpNormal = new THREE.Vector3();
+const tmpQuat = new THREE.Quaternion();
+const tmpTargetQuat = new THREE.Quaternion();
+const tmpYawQuat = new THREE.Quaternion();
 
-  const shadowEl = document.createElement('div');
-  shadowEl.className = 'die-shadow';
+// Physical material mass / restitution / damping tuning
+const MAT_PHYSICS = {
+  wood:   { mass: 1.0,  restitution: 0.30, friction: 0.42 },
+  ivory:  { mass: 1.15, restitution: 0.34, friction: 0.36 },
+  brass:  { mass: 1.85, restitution: 0.24, friction: 0.45 },
+  glass:  { mass: 0.92, restitution: 0.42, friction: 0.28 },
+  magnet: { mass: 1.55, restitution: 0.26, friction: 0.48 }
+};
 
-  const slot = document.createElement('div');
-  slot.className = 'die-slot';
-  slot.dataset.id = die.id;
+// Dynamic tray inner dimensions (updated on resize)
+let trayW = 5.8;
+let trayD = 5.2;
 
-  const ring = document.createElement('div');
-  ring.className = 'die-ring';
+let renderer = null;
+let scene = null;
+let camera = null;
+let world = null;
+let trayGroup = null;
+let physicsWalls = [];
+let diePhysMat = null;
+let floorPhysMat = null;
+let wallPhysMat = null;
+let sharedDieGeo = null;
+let sharedFaceGeo = null;
+let sharedRingGeo = null;
+let lockSpriteMat = null;
 
-  const lockBadge = document.createElement('div');
-  lockBadge.className = 'die-lock-badge';
-  lockBadge.textContent = '🔒';
+let raycaster = new THREE.Raycaster();
+let pointerNdc = new THREE.Vector2();
+let pointerDownPos = null;
+let dieClickHandler = null;
+let hoverDieId = null;
 
-  const cube = document.createElement('div');
-  cube.className = 'cube';
+let lastFrameTs = 0;
+let lastClackTs = 0;
+let rollElapsed = 0;
+let settleHold = 0;
+let initialized = false;
 
-  // Solid inner core planes so no hollow gaps ever appear through seams
-  const coreClass = `core-${die.material || 'wood'}`;
-  ['cube-core-x', 'cube-core-y', 'cube-core-z'].forEach(cls => {
-    const core = document.createElement('div');
-    core.className = `cube-core ${cls} ${coreClass}`;
-    cube.appendChild(core);
-  });
-
-  const shadeEls = [];
-  for (let f = 0; f < 6; f++) {
-    const face = document.createElement('div');
-    const letter = die.faces[f];
-    face.className = `face face-${f} ${meta.css}`;
-
-    const shade = document.createElement('div');
-    shade.className = 'face-shade';
-    face.appendChild(shade);
-    shadeEls.push(shade);
-
-    const ltr = document.createElement('span');
-    ltr.className = 'face-letter';
-    ltr.textContent = letter;
-    face.appendChild(ltr);
-
-    const pts = document.createElement('span');
-    pts.className = 'face-pts';
-    pts.textContent = LETTER_PTS[letter] || 1;
-    face.appendChild(pts);
-
-    cube.appendChild(face);
-  }
-
-  slot.appendChild(cube);
-  slot.appendChild(ring);
-  slot.appendChild(lockBadge);
-
-  elTray.appendChild(shadowEl);
-  elTray.appendChild(slot);
-
-  return { slot, cube, shadowEl, shadeEls };
+export function setDieClickHandler(fn) {
+  dieClickHandler = fn;
 }
 
-export function getTrayBounds() {
+function getTargetQuaternionForFace(faceIdx, yawRad = 0) {
+  const def = FACE_DEFS[faceIdx] || FACE_DEFS[0];
+  const q = new THREE.Quaternion().setFromUnitVectors(def.normal, UP_VEC);
+  const yaw = new THREE.Quaternion().setFromAxisAngle(UP_VEC, yawRad);
+  return yaw.multiply(q);
+}
+
+function detectTopFaceFromQuat(quat) {
+  let bestIdx = 0;
+  let bestDot = -Infinity;
+  for (let i = 0; i < 6; i++) {
+    tmpNormal.copy(FACE_DEFS[i].normal).applyQuaternion(quat);
+    const d = tmpNormal.dot(UP_VEC);
+    if (d > bestDot) {
+      bestDot = d;
+      bestIdx = i;
+    }
+  }
+  return { faceIdx: bestIdx, alignment: bestDot };
+}
+
+function computeTrayDimensions() {
   const w = Math.max(240, elTray.clientWidth);
   const h = Math.max(220, elTray.clientHeight);
-  return { w, h, pad: 18, size: 56 };
+  const aspect = w / h;
+  // Keep comfortable width for 7 dice across mobile portrait & wider screens
+  trayD = 5.35;
+  trayW = Math.max(4.65, Math.min(7.8, trayD * aspect * 1.03));
+  return { w, h, aspect };
 }
 
-function updateFaceShading(p) {
-  if (!p.shadeEls) return;
-  const rx = p.rx * Math.PI / 180;
-  const ry = p.ry * Math.PI / 180;
-  const cosX = Math.cos(rx), sinX = Math.sin(rx);
-  const cosY = Math.cos(ry), sinY = Math.sin(ry);
+function updateCameraProjection() {
+  if (!camera || !renderer) return;
+  const { w, h, aspect } = computeTrayDimensions();
+  renderer.setSize(w, h, false);
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
 
-  // Overhead light slightly top-left
-  const lx = -0.32, ly = -0.45, lz = 0.83;
+  // Frame the full wooden rim comfortably from a slightly angled overhead view
+  const outerW = trayW + WALL_THICKNESS * 2.15;
+  const outerD = trayD + WALL_THICKNESS * 2.15;
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
-  for (let f = 0; f < 6; f++) {
-    let [nx, ny, nz] = FACE_NORMALS[f];
-    // Rotate around Y then X (matches CSS rotateX(...) rotateY(...) order)
-    const x1 = nx * cosY + nz * sinY;
-    const z1 = -nx * sinY + nz * cosY;
-    const y2 = ny * cosX - z1 * sinX;
-    const z2 = ny * sinX + z1 * cosX;
+  const distV = (outerD * 0.56) / Math.tan(vFov / 2);
+  const distH = (outerW * 0.55) / Math.tan(hFov / 2);
+  const dist = Math.max(distV, distH) * 1.04;
 
-    const dot = x1 * lx + y2 * ly + z2 * lz;
-    // Map dot [-1..1] to subtle darkening on angled side faces
-    const dark = Math.max(0, Math.min(0.46, (0.72 - dot) * 0.42));
-    p.shadeEls[f].style.background = `rgba(18, 10, 4, ${dark.toFixed(2)})`;
+  // Subtle ~13° tilt gives rich 3D depth on sides/walls while keeping letters crisp & readable
+  const tilt = THREE.MathUtils.degToRad(13);
+  camera.position.set(0, Math.cos(tilt) * dist, Math.sin(tilt) * dist);
+  camera.lookAt(0, 0, 0.08);
+}
+
+let lastTrayW = 0;
+let lastTrayD = 0;
+
+function buildTrayGeometry(force = false) {
+  if (!force && trayGroup && Math.abs(trayW - lastTrayW) < 0.01 && Math.abs(trayD - lastTrayD) < 0.01) {
+    return;
   }
+  lastTrayW = trayW;
+  lastTrayD = trayD;
+
+  if (trayGroup) {
+    scene.remove(trayGroup);
+    trayGroup.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+  }
+  physicsWalls.forEach(b => world.removeBody(b));
+  physicsWalls = [];
+
+  trayGroup = new THREE.Group();
+  const { map: feltMap, bumpMap: feltBump } = getFeltTextures();
+  const { map: woodMap, bumpMap: woodBump } = getWoodTextures();
+
+  // Felt playing floor
+  const floorGeo = new THREE.PlaneGeometry(trayW, trayD);
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: feltMap,
+    bumpMap: feltBump,
+    bumpScale: 0.035,
+    roughness: 0.94,
+    metalness: 0.02,
+    envMapIntensity: 0.25
+  });
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.receiveShadow = true;
+  trayGroup.add(floorMesh);
+
+  // Thin warm-gold brass inlay trim around the felt border
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0xc89a3e,
+    roughness: 0.35,
+    metalness: 0.78
+  });
+  const trimH = 0.04;
+  const trimT = 0.045;
+  const trimNS = new THREE.BoxGeometry(trayW, trimH, trimT);
+  const trimEW = new THREE.BoxGeometry(trimT, trimH, trayD);
+  const tN = new THREE.Mesh(trimNS, trimMat); tN.position.set(0, trimH / 2, -trayD / 2 + trimT / 2);
+  const tS = new THREE.Mesh(trimNS, trimMat); tS.position.set(0, trimH / 2, trayD / 2 - trimT / 2);
+  const tE = new THREE.Mesh(trimEW, trimMat); tE.position.set(trayW / 2 - trimT / 2, trimH / 2, 0);
+  const tW = new THREE.Mesh(trimEW, trimMat); tW.position.set(-trayW / 2 + trimT / 2, trimH / 2, 0);
+  trayGroup.add(tN, tS, tE, tW);
+
+  // Dark walnut wooden walls
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: woodMap,
+    bumpMap: woodBump,
+    bumpScale: 0.025,
+    roughness: 0.56,
+    metalness: 0.05,
+    envMapIntensity: 0.5
+  });
+
+  const outerW = trayW + WALL_THICKNESS * 2;
+  const wallNSGeo = new RoundedBoxGeometry(outerW, WALL_HEIGHT, WALL_THICKNESS, 3, 0.07);
+  const wallEWGeo = new RoundedBoxGeometry(WALL_THICKNESS, WALL_HEIGHT, trayD + 0.08, 3, 0.07);
+
+  const wNorth = new THREE.Mesh(wallNSGeo, woodMat);
+  wNorth.position.set(0, WALL_HEIGHT / 2, -trayD / 2 - WALL_THICKNESS / 2);
+  wNorth.castShadow = true; wNorth.receiveShadow = true;
+
+  const wSouth = new THREE.Mesh(wallNSGeo, woodMat);
+  wSouth.position.set(0, WALL_HEIGHT / 2, trayD / 2 + WALL_THICKNESS / 2);
+  wSouth.castShadow = true; wSouth.receiveShadow = true;
+
+  const wEast = new THREE.Mesh(wallEWGeo, woodMat);
+  wEast.position.set(trayW / 2 + WALL_THICKNESS / 2, WALL_HEIGHT / 2, 0);
+  wEast.castShadow = true; wEast.receiveShadow = true;
+
+  const wWest = new THREE.Mesh(wallEWGeo, woodMat);
+  wWest.position.set(-trayW / 2 - WALL_THICKNESS / 2, WALL_HEIGHT / 2, 0);
+  wWest.castShadow = true; wWest.receiveShadow = true;
+
+  trayGroup.add(wNorth, wSouth, wEast, wWest);
+  scene.add(trayGroup);
+
+  // Tall invisible physics walls + ceiling so dice bounce inward & never escape
+  const pWallH = 6.0;
+  const pWallT = 1.0;
+  const addWallBody = (sx, sy, sz, px, py, pz) => {
+    const body = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      material: wallPhysMat,
+      shape: new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)),
+      position: new CANNON.Vec3(px, py, pz)
+    });
+    body.userData = { kind: 'wall' };
+    world.addBody(body);
+    physicsWalls.push(body);
+  };
+
+  addWallBody(trayW + pWallT * 2, pWallH, pWallT, 0, pWallH / 2, -trayD / 2 - pWallT / 2);
+  addWallBody(trayW + pWallT * 2, pWallH, pWallT, 0, pWallH / 2, trayD / 2 + pWallT / 2);
+  addWallBody(pWallT, pWallH, trayD + pWallT * 2, trayW / 2 + pWallT / 2, pWallH / 2, 0);
+  addWallBody(pWallT, pWallH, trayD + pWallT * 2, -trayW / 2 - pWallT / 2, pWallH / 2, 0);
+  // Invisible ceiling
+  addWallBody(trayW + pWallT * 2, 0.5, trayD + pWallT * 2, 0, 5.8, 0);
 }
 
-export function applyDieTransform(p) {
-  const shadowScale = 1.02 + p.z * 0.0024;
-  const shadowOpacity = Math.max(0.2, 0.62 - p.z * 0.003);
-  p.shadowEl.style.transform = `translate3d(${(p.x + 2 + p.z * 0.16).toFixed(1)}px, ${(p.y + 7 + p.z * 0.2).toFixed(1)}px, 0) scale(${shadowScale.toFixed(2)})`;
-  p.shadowEl.style.opacity = shadowOpacity.toFixed(2);
-  p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, ${p.z.toFixed(1)}px)`;
-  p.cubeEl.style.transform = `rotateX(${p.rx.toFixed(1)}deg) rotateY(${p.ry.toFixed(1)}deg) rotateZ(${p.rz.toFixed(1)}deg)`;
-  updateFaceShading(p);
+function initEngine() {
+  if (initialized) return;
+  initialized = true;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x11191a);
+
+  camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
+
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const canvas = renderer.domElement;
+  canvas.id = 'tray-canvas';
+  elTray.prepend(canvas);
+
+  scene.environment = createStudioEnvMap(renderer);
+
+  // Warm overhead key light + soft felt bounce + subtle rim light
+  const hemi = new THREE.HemisphereLight(0xfff8e7, 0x103628, 0.85);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff2dc, 2.05);
+  keyLight.position.set(-3.2, 10.5, 3.8);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 22;
+  const s = 5.4;
+  keyLight.shadow.camera.left = -s;
+  keyLight.shadow.camera.right = s;
+  keyLight.shadow.camera.top = s;
+  keyLight.shadow.camera.bottom = -s;
+  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.normalBias = 0.025;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x9bd3ff, 0.72);
+  rimLight.position.set(4.8, 5.2, -4.6);
+  scene.add(rimLight);
+
+  // Physics world (cannon-es)
+  world = new CANNON.World({
+    gravity: new CANNON.Vec3(0, -28, 0),
+    allowSleep: true
+  });
+  world.broadphase = new CANNON.SAPBroadphase(world);
+  world.solver.iterations = 12;
+
+  floorPhysMat = new CANNON.Material('felt');
+  wallPhysMat = new CANNON.Material('woodWall');
+  diePhysMat = new CANNON.Material('die');
+
+  world.addContactMaterial(new CANNON.ContactMaterial(diePhysMat, floorPhysMat, {
+    friction: 0.56,
+    restitution: 0.28
+  }));
+  world.addContactMaterial(new CANNON.ContactMaterial(diePhysMat, wallPhysMat, {
+    friction: 0.32,
+    restitution: 0.44
+  }));
+  world.addContactMaterial(new CANNON.ContactMaterial(diePhysMat, diePhysMat, {
+    friction: 0.30,
+    restitution: 0.34
+  }));
+
+  // Infinite felt floor plane at y = 0
+  const floorBody = new CANNON.Body({
+    type: CANNON.Body.STATIC,
+    material: floorPhysMat,
+    shape: new CANNON.Plane()
+  });
+  floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  floorBody.userData = { kind: 'floor' };
+  world.addBody(floorBody);
+
+  // Shared die geometries
+  sharedDieGeo = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, DIE_RADIUS);
+  sharedFaceGeo = new THREE.PlaneGeometry(FACE_PLANE_SIZE, FACE_PLANE_SIZE);
+  sharedRingGeo = new THREE.RingGeometry(DIE_SIZE * 0.56, DIE_SIZE * 0.67, 4);
+  sharedRingGeo.rotateX(-Math.PI / 2);
+  sharedRingGeo.rotateY(Math.PI / 4);
+
+  lockSpriteMat = new THREE.SpriteMaterial({
+    map: getLockBadgeTexture(),
+    transparent: true,
+    depthTest: false
+  });
+
+  updateCameraProjection();
+  buildTrayGeometry();
+  bindPointerEvents(canvas);
+}
+
+function bindPointerEvents(canvas) {
+  const getHitDieId = (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hitTargets = physicsList
+      .filter(p => !p.die.shattered && p.mesh)
+      .map(p => p.mesh);
+    const hits = raycaster.intersectObjects(hitTargets, false);
+    if (!hits.length) return null;
+    return hits[0].object.userData.dieId || null;
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const hit = getHitDieId(e.clientX, e.clientY);
+    if (hit !== hoverDieId) {
+      hoverDieId = hit;
+      canvas.style.cursor = hit && !state.isRolling && !state.isScoring ? 'pointer' : 'default';
+    }
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (!pointerDownPos) return;
+    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    pointerDownPos = null;
+    if (dist > 14) return;
+    const hitId = getHitDieId(e.clientX, e.clientY);
+    if (hitId && dieClickHandler) {
+      dieClickHandler(hitId);
+    }
+  });
+}
+
+function getSlotPositions(count) {
+  // Neat staggered starting grid (3 top, 4 bottom) guaranteed non-overlapping
+  const slots = [];
+  const topCount = Math.min(3, count);
+  const botCount = Math.max(0, count - topCount);
+  const maxSpanX = Math.max(2.6, trayW - DIE_SIZE * 1.4);
+  const rowZ = Math.min(1.18, trayD * 0.24);
+
+  for (let i = 0; i < topCount; i++) {
+    const t = topCount === 1 ? 0 : (i / (topCount - 1)) - 0.5;
+    slots.push({ x: t * Math.min(maxSpanX, (topCount - 1) * 1.65), z: -rowZ });
+  }
+  for (let i = 0; i < botCount; i++) {
+    const t = botCount === 1 ? 0 : (i / (botCount - 1)) - 0.5;
+    slots.push({ x: t * Math.min(maxSpanX, (botCount - 1) * 1.48), z: rowZ });
+  }
+  return slots;
+}
+
+function buildDie3D(die) {
+  const mat = die.material || 'wood';
+  const group = new THREE.Group();
+
+  const bodyMat = createDieBodyMaterial(mat);
+  const mesh = new THREE.Mesh(sharedDieGeo, bodyMat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.dieId = die.id;
+  group.add(mesh);
+
+  const faceMats = [];
+  for (let f = 0; f < 6; f++) {
+    const def = FACE_DEFS[f];
+    const letter = die.faces[f];
+    const pts = LETTER_PTS[letter] || 1;
+    const tex = getDieFaceTexture(mat, letter, pts);
+    const fMat = createDieFaceMaterial(mat, tex);
+    faceMats.push(fMat);
+
+    const faceMesh = new THREE.Mesh(sharedFaceGeo, fMat);
+    faceMesh.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    faceMesh.rotation.set(def.rot[0], def.rot[1], def.rot[2]);
+    faceMesh.receiveShadow = true;
+    faceMesh.userData.dieId = die.id;
+    group.add(faceMesh);
+  }
+
+  // Golden lock halo on the felt beneath the die
+  const lockRing = new THREE.Mesh(
+    sharedRingGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    })
+  );
+  lockRing.position.y = 0.018;
+  lockRing.visible = false;
+  scene.add(lockRing);
+
+  // Subtle emerald ring indicating die is currently in the word rack
+  const rackRing = new THREE.Mesh(
+    sharedRingGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide
+    })
+  );
+  rackRing.position.y = 0.014;
+  rackRing.visible = false;
+  scene.add(rackRing);
+
+  // Crisp padlock sprite floating beside locked dice
+  const lockSprite = new THREE.Sprite(lockSpriteMat);
+  lockSprite.scale.set(0.42, 0.42, 1);
+  lockSprite.renderOrder = 20;
+  lockSprite.visible = false;
+  scene.add(lockSprite);
+
+  scene.add(group);
+
+  const physCfg = MAT_PHYSICS[mat] || MAT_PHYSICS.wood;
+  const body = new CANNON.Body({
+    mass: physCfg.mass,
+    material: diePhysMat,
+    shape: new CANNON.Box(new CANNON.Vec3(DIE_HALF, DIE_HALF, DIE_HALF)),
+    linearDamping: 0.14,
+    angularDamping: 0.22,
+    sleepSpeedLimit: 0.18,
+    sleepTimeLimit: 0.28
+  });
+  body.userData = { kind: 'die', dieId: die.id, material: mat };
+
+  let lastSelfBounce = 0;
+  body.addEventListener('collide', (e) => {
+    if (!e.contact || !e.body) return;
+    const impact = Math.abs(e.contact.getImpactVelocityAlongNormal());
+    if (impact < 1.3) return;
+    const strength = Math.min(1, impact / 11);
+    const now = performance.now();
+
+    if (e.body.userData?.kind === 'die') {
+      if (now - lastClackTs > 42) {
+        lastClackTs = now;
+        sfx.playClack(strength);
+      }
+    } else if (now - lastSelfBounce > 38) {
+      lastSelfBounce = now;
+      sfx.playBounce(mat, strength);
+    }
+  });
+
+  world.addBody(body);
+
+  return { group, mesh, bodyMat, faceMats, lockRing, rackRing, lockSprite, body };
+}
+
+function disposePhysicsList() {
+  for (const p of physicsList) {
+    scene?.remove(p.group);
+    scene?.remove(p.lockRing);
+    scene?.remove(p.rackRing);
+    scene?.remove(p.lockSprite);
+    p.bodyMat?.dispose();
+    p.faceMats?.forEach(m => m.dispose());
+    p.lockRing?.material?.dispose();
+    p.rackRing?.material?.dispose();
+    if (p.body && world) world.removeBody(p.body);
+  }
+  physicsList = [];
+}
+
+function syncVisualToBody(p) {
+  p.group.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
+  p.group.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+
+  const rx = p.body.position.x;
+  const rz = p.body.position.z;
+  p.lockRing.position.set(rx, 0.018, rz);
+  p.lockRing.rotation.y = 0;
+  p.rackRing.position.set(rx, 0.014, rz);
+  p.rackRing.rotation.y = 0;
+  p.lockSprite.position.set(rx + 0.48, p.body.position.y + 0.56, rz - 0.44);
 }
 
 export function syncDieClasses() {
   physicsList.forEach(p => {
-    p.el.classList.toggle('is-locked', p.die.locked);
-    p.el.classList.toggle('in-rack', p.die.inRack);
-    p.el.classList.toggle('is-shattered', p.die.shattered);
-    p.shadowEl.style.display = p.die.shattered ? 'none' : 'block';
+    const alive = !p.die.shattered;
+    p.group.visible = alive;
+    p.lockRing.visible = alive && !!p.die.locked;
+    p.rackRing.visible = alive && !!p.die.inRack && !p.die.locked;
+    p.lockSprite.visible = alive && !!p.die.locked;
+
+    // Gentle dimming for dice placed on the word rack
+    const isGlass = p.die.material === 'glass';
+    const dim = p.die.inRack;
+    p.bodyMat.transparent = isGlass || dim;
+    p.bodyMat.opacity = dim ? (isGlass ? 0.36 : 0.48) : (isGlass ? 0.78 : 1.0);
+    p.faceMats.forEach(m => {
+      m.transparent = isGlass || dim;
+      m.opacity = dim ? 0.48 : (isGlass ? 0.92 : 1.0);
+    });
+
+    // Keep locked dice stationary during rolls so tossed dice bounce off them
+    if (p.die.locked && !state.isRolling) {
+      p.body.type = CANNON.Body.STATIC;
+      p.body.velocity.set(0, 0, 0);
+      p.body.angularVelocity.set(0, 0, 0);
+    } else if (!p.die.locked && p.body.type === CANNON.Body.STATIC) {
+      const cfg = MAT_PHYSICS[p.die.material] || MAT_PHYSICS.wood;
+      p.body.type = CANNON.Body.DYNAMIC;
+      p.body.mass = cfg.mass;
+      p.body.updateMassProperties();
+      p.body.wakeUp();
+    }
   });
 }
 
 export function rebuildTrayDice() {
-  elTray.querySelectorAll('.die-slot, .die-shadow').forEach(n => n.remove());
-  const { w, h, size } = getTrayBounds();
-  physicsList = [];
+  initEngine();
+  updateCameraProjection();
+  buildTrayGeometry();
+  disposePhysicsList();
 
-  // Arrange in neat starting grid (3 top, 4 bottom)
-  const cols = [0.22, 0.5, 0.78, 0.2, 0.4, 0.6, 0.8];
-  const rows = [0.34, 0.34, 0.34, 0.68, 0.68, 0.68, 0.68];
+  const aliveDice = state.hand.filter(d => !d.shattered);
+  const slots = getSlotPositions(aliveDice.length);
 
-  state.hand.forEach((die, i) => {
-    if (die.shattered) return;
-    const { slot, cube, shadowEl, shadeEls } = buildDieDOM(die);
-    const x = Math.max(12, Math.min(w - size - 12, cols[i % 7] * w - size / 2));
-    const y = Math.max(16, Math.min(h - size - 16, rows[i % 7] * h - size / 2));
-    const target = FACE_ROT[die.topFace];
-    const yaw = ((i * 37) % 15) - 7;
+  aliveDice.forEach((die, i) => {
+    const built = buildDie3D(die);
+    const slot = slots[i] || { x: 0, z: 0 };
+    const yaw = (((i * 37) % 17) - 8) * (Math.PI / 180);
+    const q = getTargetQuaternionForFace(die.topFace, yaw);
+
+    built.body.position.set(slot.x, DIE_HALF, slot.z);
+    built.body.quaternion.set(q.x, q.y, q.z, q.w);
+    built.body.velocity.set(0, 0, 0);
+    built.body.angularVelocity.set(0, 0, 0);
+    built.body.sleep();
+
     const p = {
-      die, el: slot, cubeEl: cube, shadowEl, shadeEls,
-      x, y, z: 0,
-      vx: 0, vy: 0, vz: 0,
-      rx: target.rx, ry: target.ry, rz: yaw,
-      vrx: 0, vry: 0, vrz: 0,
-      targetRx: target.rx, targetRy: target.ry, targetRz: yaw,
-      settled: true
+      die,
+      ...built,
+      settled: true,
+      flipAnim: null,
+      nudgeCount: 0
     };
-    applyDieTransform(p);
+    syncVisualToBody(p);
     physicsList.push(p);
   });
+
   syncDieClasses();
 }
 
+export function handleTrayResize() {
+  if (!initialized) return;
+  if (!state.isRolling) {
+    rebuildTrayDice();
+  } else {
+    updateCameraProjection();
+  }
+}
+
+export function setDieFace(dieId, faceIdx) {
+  const p = physicsList.find(x => x.die.id === dieId);
+  if (!p) return;
+  p.die.topFace = faceIdx;
+
+  // Preserve slight natural yaw around Y
+  const euler = new THREE.Euler().setFromQuaternion(
+    new THREE.Quaternion(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w),
+    'YXZ'
+  );
+  const targetQuat = getTargetQuaternionForFace(faceIdx, euler.y);
+  p.body.velocity.set(0, 0, 0);
+  p.body.angularVelocity.set(0, 0, 0);
+  p.flipAnim = {
+    startTs: performance.now(),
+    duration: 280,
+    fromQuat: new THREE.Quaternion(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w),
+    toQuat: targetQuat,
+    baseY: DIE_HALF
+  };
+  sfx.playBounce(p.die.material, 0.55);
+}
+
 export function triggerPhysicsRoll(onlyUnlocked = true) {
-  const { w, h, size } = getTrayBounds();
-  state.isRolling = true;
-  let rollCount = 0;
+  initEngine();
 
-  physicsList.forEach(p => {
-    if (p.die.shattered) return;
-    if (onlyUnlocked && p.die.locked) return;
-    rollCount++;
-    p.die.inRack = false;
-    p.die.topFace = Math.floor(Math.random() * 6);
-    const target = FACE_ROT[p.die.topFace];
-    // Slight natural resting yaw so dice feel hand-tossed, never rigidly aligned
-    const yaw = (Math.random() - 0.5) * 18;
-    p.targetRx = target.rx;
-    p.targetRy = target.ry;
-    p.targetRz = yaw;
-    p.settled = false;
+  // Compute non-overlapping spawn positions above the tray so tossed dice never clip into each other
+  const toRoll = physicsList.filter(p => !p.die.shattered && !(onlyUnlocked && p.die.locked));
+  const locked = physicsList.filter(p => !p.die.shattered && onlyUnlocked && p.die.locked);
 
-    // Launch upward with bouncy tumble
-    p.z = 30 + Math.random() * 38;
-    p.vz = 175 + Math.random() * 145;
-    const angle = Math.random() * Math.PI * 2;
-    const speed = 165 + Math.random() * 215;
-    p.vx = Math.cos(angle) * speed;
-    p.vy = Math.sin(angle) * speed;
-    p.vrx = (Math.random() > 0.5 ? 1 : -1) * (580 + Math.random() * 440);
-    p.vry = (Math.random() > 0.5 ? 1 : -1) * (580 + Math.random() * 440);
-    p.vrz = (Math.random() - 0.5) * 340;
-    p.x = Math.max(16, Math.min(w - size - 16, p.x));
-    p.y = Math.max(20, Math.min(h - size - 20, p.y));
+  // Lock static bodies so rolling dice collide and bounce cleanly off them
+  locked.forEach(p => {
+    p.body.type = CANNON.Body.STATIC;
+    p.body.velocity.set(0, 0, 0);
+    p.body.angularVelocity.set(0, 0, 0);
+    p.settled = true;
   });
 
-  if (rollCount > 0) sfx.playRattle(rollCount);
+  if (toRoll.length === 0) {
+    state.isRolling = false;
+    updateHUD();
+    return;
+  }
 
+  state.isRolling = true;
+  rollElapsed = 0;
+  settleHold = 0;
+
+  const spawnSlots = getSlotPositions(toRoll.length);
+  // Shuffle slots so dice scatter organically across the tray
+  for (let i = spawnSlots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [spawnSlots[i], spawnSlots[j]] = [spawnSlots[j], spawnSlots[i]];
+  }
+
+  const maxX = trayW * 0.5 - DIE_SIZE * 0.72;
+  const maxZ = trayD * 0.5 - DIE_SIZE * 0.72;
+
+  toRoll.forEach((p, idx) => {
+    p.die.inRack = false;
+    p.flipAnim = null;
+    p.settled = false;
+    p.nudgeCount = 0;
+
+    const cfg = MAT_PHYSICS[p.die.material] || MAT_PHYSICS.wood;
+    p.body.type = CANNON.Body.DYNAMIC;
+    p.body.mass = cfg.mass;
+    p.body.updateMassProperties();
+    p.body.wakeUp();
+
+    const s = spawnSlots[idx];
+    const sx = THREE.MathUtils.clamp(s.x + (Math.random() - 0.5) * 0.35, -maxX, maxX);
+    const sz = THREE.MathUtils.clamp(s.z + (Math.random() - 0.5) * 0.35, -maxZ, maxZ);
+    const sy = 1.9 + idx * 0.24 + Math.random() * 0.65;
+
+    p.body.position.set(sx, sy, sz);
+    p.body.quaternion.setFromEuler(
+      Math.random() * Math.PI * 2,
+      Math.random() * Math.PI * 2,
+      Math.random() * Math.PI * 2
+    );
+
+    // Toss generally inward/swirling with crisp spin so dice clatter & roll off walls
+    const dirToCenterX = -sx * 0.9 + (Math.random() - 0.5) * 5.2;
+    const dirToCenterZ = -sz * 0.9 + (Math.random() - 0.5) * 5.2;
+    p.body.velocity.set(dirToCenterX, 1.5 + Math.random() * 2.4, dirToCenterZ);
+    p.body.angularVelocity.set(
+      (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 11),
+      (Math.random() > 0.5 ? 1 : -1) * (6 + Math.random() * 9),
+      (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 11)
+    );
+  });
+
+  sfx.playRattle(toRoll.length);
   state.rackIds = [];
   state.selectedRackId = null;
   syncDieClasses();
   renderRack();
   updateHUD();
-
-  if (rollCount === 0) {
-    state.isRolling = false;
-  }
 }
 
 export function physicsStep(ts) {
-  if (!lastTs) lastTs = ts;
-  const dt = Math.min(0.032, (ts - lastTs) / 1000);
-  lastTs = ts;
+  if (!initialized) initEngine();
+  if (!lastFrameTs) lastFrameTs = ts;
+  const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
+  lastFrameTs = ts;
 
-  const { w, h, pad, size } = getTrayBounds();
-  let movingCount = 0;
+  world.step(FIXED_DT, dt, 4);
+
+  const now = performance.now();
+  let stillMoving = 0;
 
   for (let i = 0; i < physicsList.length; i++) {
     const p = physicsList[i];
-    if (p.settled || p.die.shattered) continue;
-    movingCount++;
+    if (p.die.shattered) continue;
 
-    // Gravity on Z axis
-    p.vz -= 980 * dt;
-    p.z += p.vz * dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    // Handle smooth flip animation for SET FACE token
+    if (p.flipAnim) {
+      const t = Math.min(1, (now - p.flipAnim.startTs) / p.flipAnim.duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      tmpQuat.copy(p.flipAnim.fromQuat).slerp(p.flipAnim.toQuat, ease);
+      p.body.quaternion.set(tmpQuat.x, tmpQuat.y, tmpQuat.z, tmpQuat.w);
+      p.body.position.y = p.flipAnim.baseY + Math.sin(t * Math.PI) * 0.65;
+      if (t >= 1) {
+        p.body.position.y = p.flipAnim.baseY;
+        p.body.velocity.set(0, 0, 0);
+        p.body.angularVelocity.set(0, 0, 0);
+        p.body.sleep();
+        p.flipAnim = null;
+      }
+      syncVisualToBody(p);
+      continue;
+    }
 
-    // Tray floor bounce
-    if (p.z <= 0) {
-      p.z = 0;
-      if (Math.abs(p.vz) > 90) {
-        sfx.playBounce(p.die.material, Math.abs(p.vz) / 340);
-        p.vz = -p.vz * 0.46;
-        p.vx *= 0.8;
-        p.vy *= 0.8;
-        p.vrx *= 0.7;
-        p.vry *= 0.7;
-        p.vrz *= 0.65;
+    if (state.isRolling && p.body.type === CANNON.Body.DYNAMIC) {
+      const linSpeed = p.body.velocity.length();
+      const angSpeed = p.body.angularVelocity.length();
+      const isSlow = linSpeed < 0.22 && angSpeed < 0.28;
+
+      if (!isSlow && p.body.sleepState !== CANNON.Body.SLEEPING) {
+        stillMoving++;
       } else {
-        p.vz = 0;
-        p.vx *= 0.84;
-        p.vy *= 0.84;
-      }
-    }
+        // Check if die is precariously cocked or perched on another die
+        tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+        const { alignment } = detectTopFaceFromQuat(tmpQuat);
+        const isCocked = alignment < 0.88;
+        const isStacked = p.body.position.y > DIE_SIZE * 0.68;
 
-    // Wall bounces
-    if (p.x < pad) {
-      p.x = pad; p.vx = Math.abs(p.vx) * 0.64;
-      sfx.playBounce(p.die.material, Math.min(0.75, Math.abs(p.vx) / 260));
-    } else if (p.x > w - size - pad) {
-      p.x = w - size - pad; p.vx = -Math.abs(p.vx) * 0.64;
-      sfx.playBounce(p.die.material, Math.min(0.75, Math.abs(p.vx) / 260));
-    }
-    if (p.y < pad) {
-      p.y = pad; p.vy = Math.abs(p.vy) * 0.64;
-      sfx.playBounce(p.die.material, Math.min(0.75, Math.abs(p.vy) / 260));
-    } else if (p.y > h - size - pad) {
-      p.y = h - size - pad; p.vy = -Math.abs(p.vy) * 0.64;
-      sfx.playBounce(p.die.material, Math.min(0.75, Math.abs(p.vy) / 260));
-    }
-
-    // Rotation
-    if (p.z > 2 || Math.hypot(p.vx, p.vy) > 45) {
-      p.rx += p.vrx * dt;
-      p.ry += p.vry * dt;
-      p.rz += p.vrz * dt;
-    } else {
-      // Smoothly snap to exact topFace orientation with natural resting yaw
-      p.rx += (p.targetRx - p.rx) * 0.24;
-      p.ry += (p.targetRy - p.ry) * 0.24;
-      p.rz += ((p.targetRz || 0) - p.rz) * 0.22;
-    }
-
-    // Settle condition
-    const speed = Math.hypot(p.vx, p.vy);
-    const rotDiff = Math.abs(p.targetRx - p.rx) + Math.abs(p.targetRy - p.ry) + Math.abs((p.targetRz || 0) - p.rz);
-    if (p.z <= 0.5 && Math.abs(p.vz) < 10 && speed < 14 && rotDiff < 1.2) {
-      p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
-      p.rx = p.targetRx; p.ry = p.targetRy; p.rz = p.targetRz || 0;
-      p.settled = true;
-    }
-  }
-
-  // Pairwise separation + satisfying wood-on-wood clack on collision
-  const minDist = size + 7;
-  const nowMs = performance.now();
-  for (let i = 0; i < physicsList.length; i++) {
-    const a = physicsList[i];
-    if (a.die.shattered) continue;
-    for (let j = i + 1; j < physicsList.length; j++) {
-      const b = physicsList[j];
-      if (b.die.shattered) continue;
-      const dx = (b.x - a.x);
-      const dy = (b.y - a.y);
-      const d = Math.hypot(dx, dy) || 0.01;
-      if (d < minDist) {
-        const push = (minDist - d) * 0.5;
-        const nx = dx / d, ny = dy / d;
-        const relSpeed = Math.hypot(a.vx - b.vx, a.vy - b.vy);
-        if ((!a.settled || !b.settled) && relSpeed > 65 && nowMs - lastClackTs > 45) {
-          lastClackTs = nowMs;
-          sfx.playClack(Math.min(1, relSpeed / 260));
+        if ((isCocked || isStacked) && p.nudgeCount < 3) {
+          p.nudgeCount++;
+          p.body.wakeUp();
+          const pushX = (Math.random() - 0.5) * 3.4;
+          const pushZ = (Math.random() - 0.5) * 3.4;
+          p.body.velocity.set(pushX, 2.2, pushZ);
+          p.body.angularVelocity.set(
+            (Math.random() - 0.5) * 8,
+            (Math.random() - 0.5) * 4,
+            (Math.random() - 0.5) * 8
+          );
+          stillMoving++;
         }
-        a.x -= nx * push; a.y -= ny * push;
-        b.x += nx * push; b.y += ny * push;
       }
+    }
+
+    syncVisualToBody(p);
+  }
+
+  if (state.isRolling) {
+    rollElapsed += dt;
+    if (stillMoving === 0) {
+      settleHold += dt;
+    } else {
+      settleHold = 0;
+    }
+
+    // Finish roll cleanly once settled (or safety timeout at 4.2s)
+    if (settleHold > 0.24 || rollElapsed > 4.2) {
+      state.isRolling = false;
+      physicsList.forEach(p => {
+        if (p.die.shattered) return;
+        tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+        const { faceIdx, alignment } = detectTopFaceFromQuat(tmpQuat);
+        p.die.topFace = faceIdx;
+        p.settled = true;
+
+        // If safety timeout hit while slightly tilted, gently flatten to detected face
+        if (alignment < 0.94 && !p.die.locked) {
+          const euler = new THREE.Euler().setFromQuaternion(tmpQuat, 'YXZ');
+          const flat = getTargetQuaternionForFace(faceIdx, euler.y);
+          p.body.quaternion.set(flat.x, flat.y, flat.z, flat.w);
+          p.body.position.y = Math.max(DIE_HALF, Math.min(DIE_HALF + 0.01, p.body.position.y));
+        }
+        p.body.velocity.set(0, 0, 0);
+        p.body.angularVelocity.set(0, 0, 0);
+        p.body.sleep();
+        syncVisualToBody(p);
+      });
+      syncDieClasses();
+      renderRack();
+      updateHUD();
     }
   }
 
-  physicsList.forEach(p => { if (!p.die.shattered) applyDieTransform(p); });
-
-  if (state.isRolling && movingCount === 0) {
-    state.isRolling = false;
-    updateHUD();
-  }
+  renderer.render(scene, camera);
   requestAnimationFrame(physicsStep);
 }

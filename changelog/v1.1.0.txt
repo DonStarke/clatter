@@ -1,0 +1,9 @@
+Clatter v1.1.0 — Real 3D Dice & Rigid-Body Physics
+
+- Replaced CSS 3D DOM dice and 2D circle-separation collisions with real WebGL 3D rendering (Three.js 0.186.1) and rigid-body physics (cannon-es 0.20.0) loaded via ES module import map (no build step).
+- Added js/materials3d.js with procedural PBR studio environment lighting, felt baize and walnut wood grain textures, and crisp 512x512 engraved face textures for all 5 materials (Wood, Ivory, Brass, Glass, Magnet).
+- Rebuilt js/physics.js with a real 3D felt-lined wooden tray, brass inlay trim, soft PCF shadows, beveled RoundedBoxGeometry dice, true 3D die-to-die/wall/floor collisions, and contact-velocity audio triggers.
+- Dice no longer overlap or pass through each other; locked dice become static physical obstacles so tossed dice bounce off them.
+- Resting top faces are now read directly from each die's 3D quaternion, with automatic nudges for cocked or stacked dice.
+- Switched die selection to Three.js raycasting with glowing gold/emerald felt rings, a floating padlock badge sprite, and smooth 3D flip animations for Set Face.
+- Simplified css/tray.css for the full-bleed #tray-canvas WebGL viewport.

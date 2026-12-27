@@ -1,9 +1,9 @@
 // Event delegation, splash screen, tutorial wiring, and application entry point
 
-import { FACE_ROT, APP_VERSION } from './constants.js';
-import { state, elTray, elRack, showToast } from './state.js';
+import { APP_VERSION } from './constants.js';
+import { state, elRack, showToast } from './state.js';
 import { sfx } from './audio.js';
-import { physicsList, rebuildTrayDice, applyDieTransform, syncDieClasses, triggerPhysicsRoll, physicsStep } from './physics.js';
+import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, setDieFace, handleTrayResize } from './physics.js';
 import { renderRack } from './scoring.js';
 import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js';
 import { updateHUD, openSetModal, openPouchModal, openEndModal } from './ui.js';
@@ -87,10 +87,8 @@ setShakeGuard(() => !isSplashOpen() && !isTutorialOpen() && !isAnyModalOpen());
 
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
 
-elTray.addEventListener('click', (e) => {
-  const slot = e.target.closest('.die-slot');
-  if (!slot || state.isRolling || state.isScoring) return;
-  const id = slot.dataset.id;
+setDieClickHandler((id) => {
+  if (state.isRolling || state.isScoring) return;
   const die = state.hand.find(d => d.id === id);
   if (!die || die.shattered) return;
   sfx.playClick();
@@ -222,15 +220,7 @@ document.getElementById('set-grid').addEventListener('click', (e) => {
   const b = e.target.closest('.set-choice');
   if (!b || !state.setTargetId) return;
   const faceIdx = Number(b.dataset.face);
-  const p = physicsList.find(x => x.die.id === state.setTargetId);
-  if (p) {
-    p.die.topFace = faceIdx;
-    const rot = FACE_ROT[faceIdx];
-    p.targetRx = rot.rx; p.targetRy = rot.ry;
-    p.rx = rot.rx; p.ry = rot.ry; p.rz = p.targetRz || 0;
-    applyDieTransform(p);
-    sfx.playBounce(p.die.material, 0.55);
-  }
+  setDieFace(state.setTargetId, faceIdx);
   state.setTokens--;
   state.mode = 'spell';
   state.setTargetId = null;
@@ -254,7 +244,7 @@ document.getElementById('btn-new').addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => {
-  if (!state.isRolling && !isSplashOpen()) rebuildTrayDice();
+  if (!isSplashOpen()) handleTrayResize();
 });
 
 let booted = false;
