@@ -1,0 +1,15 @@
+Clatter v1.0.0 — 2026-12-27
+================================
+
+Initial versioned multi-file release on GitHub Pages.
+
+Additions & Changes
+- Split the single-file prototype into modular HTML, CSS (`css/`), and ES modules (`js/`) with zero build step.
+- Added `memory.md` (lean AI/code reference, file map, and mandatory rules) and `GAME_DESIGN.md` (full roadmap marking implemented vs planned mechanics).
+- Added version tracking (`APP_VERSION = 'v1.0.0'` in `js/constants.js`) displayed on the splash screen, plus cache-busting `?v=1.0.0` query strings in `index.html`.
+- Added `changelog/` folder with separate per-version `.txt` files.
+- Upgraded 3D wooden dice graphics with solid internal cross-core planes (no seam gaps), wood-grain procedural textures, carved bevel borders, natural resting yaw, and dynamic per-face directional shading.
+- Upgraded procedural Web Audio (`js/audio.js`) with a master compressor, layered wooden cup rattle bursts, felt landing thuds, material bounce accents, and die-on-die hardwood clacks.
+- Tuned mobile shake-to-roll (`js/shake.js`) to require 3 firm acceleration peaks (>17.5 m/s²) within 700ms so lowering/tilting the phone does not accidentally roll; guarded during splash, tutorial, and modals.
+- Added `localStorage` auto-save/continue (`js/save.js`), splash screen (`css/overlay.css`), and 5-step interactive tutorial with Skip (`js/tutorial.js`).
+- Fixed mobile `NEW GAME` button boot race condition by replacing `window.onload` with a `document.readyState`-safe `boot()` in `js/main.js`.

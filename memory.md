@@ -2,9 +2,16 @@
 
 Compact reference for understanding the game, navigating the codebase, and keeping token usage low. **Read this file first before making changes, then open only the specific module(s) you need.**
 
-## Mandatory Deployment Rule
+## Mandatory Rules
 
-> After making any change to the game, always upload and update the live site on GitHub Pages (`https://github.com/DonStarke/clatter`, branch `main`, root `/`) so the latest version is immediately playable at **https://donstarke.github.io/clatter/** on a phone or any other device. Do not leave edits sitting only on the local machine.
+1. **Always deploy to GitHub Pages:** After making any change to the game, always upload and update the live site on GitHub Pages (`https://github.com/DonStarke/clatter`, branch `main`, root `/`) so the latest version is immediately playable at **https://donstarke.github.io/clatter/** on a phone or any other device. Do not leave edits sitting only on the local machine.
+2. **Always increment the version number:** On every update, bump `APP_VERSION` in `js/constants.js` (e.g. patch `v1.0.1` for fixes, minor `v1.1.0` for features) and update the matching `?v=X.Y.Z` cache-busting query strings in `index.html`. The splash screen reads `APP_VERSION` automatically.
+3. **Always create a new changelog file:** For each new version, create a separate `changelog/vX.Y.Z.txt` file listing the changes and additions made in that version. Do **not** read older changelog files unless the user explicitly asks about past history (saves tokens).
+
+## Related Docs
+
+- **`GAME_DESIGN.md`** — Full roguelike vision, Foundry shop, Relics, Boss rules, and planned mechanics (clearly tagged `[Implemented]` vs `[Planned]`). Read it when designing new features, not for tiny bug fixes.
+- **`changelog/`** — One `.txt` file per version (starting at `changelog/v1.0.0.txt`).
 
 ## What the Game Is
 
@@ -40,8 +47,10 @@ Compact reference for understanding the game, navigating the codebase, and keepi
 
 ```text
 Clatter/
-├── index.html          # Portrait shell, HUD, word rack, 3D tray, footer, modals; loads CSS + js/main.js
-├── memory.md           # This file
+├── index.html          # Portrait shell, HUD, rack, 3D tray, footer, modals, splash, tutorial (?v=X.Y.Z)
+├── memory.md           # This file (lean code guide & mandatory rules)
+├── GAME_DESIGN.md      # Full modified design doc & roadmap ([Implemented] vs [Planned])
+├── changelog/          # One .txt file per version (e.g. v1.0.0.txt)
 ├── css/
 │   ├── base.css        # Theme variables, resets, #app shell, button states, HUD, status pills
 │   ├── rack.css        # Word rack card, tiles, callout animation, 5 .mat-* material styles
@@ -49,7 +58,7 @@ Clatter/
 │   ├── controls.css    # Footer tool/action buttons and modals (Set, Pouch, End)
 │   └── overlay.css     # Splash screen and 5-step tutorial overlay
 └── js/
-    ├── constants.js    # LETTER_PTS, LEN_TABLE, MAT_META, FACE_ROT, makeStarterPouch()
+    ├── constants.js    # APP_VERSION, LETTER_PTS, LEN_TABLE, MAT_META, FACE_ROT, makeStarterPouch()
     ├── state.js        # Shared mutable state, dictCache, cached DOM refs, showToast, shuffle
     ├── audio.js        # Procedural wooden dice SoundFX (cup rattle, felt thud, wood clacks) + compressor
     ├── physics.js      # Solid 3D wooden dice (inner core planes, dynamic shading), roll & collision loop

@@ -1,6 +1,6 @@
 // Event delegation, splash screen, tutorial wiring, and application entry point
 
-import { FACE_ROT } from './constants.js';
+import { FACE_ROT, APP_VERSION } from './constants.js';
 import { state, elTray, elRack, showToast } from './state.js';
 import { sfx } from './audio.js';
 import { physicsList, rebuildTrayDice, applyDieTransform, syncDieClasses, triggerPhysicsRoll, physicsStep } from './physics.js';
@@ -30,6 +30,9 @@ function syncDictButton() {
 }
 
 function setupSplash() {
+  const verEl = document.getElementById('splash-version');
+  if (verEl) verEl.textContent = APP_VERSION;
+
   const saved = loadSaveMeta();
   const btnCont = document.getElementById('btn-splash-continue');
   const metaEl = document.getElementById('splash-save-meta');

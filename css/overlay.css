@@ -119,6 +119,11 @@
   color: var(--muted);
   margin-top: 2px;
 }
+.splash-version {
+  font-weight: 800;
+  color: #fcd34d;
+  letter-spacing: 0.04em;
+}
 
 /* Tutorial Modal */
 .tut-backdrop {
