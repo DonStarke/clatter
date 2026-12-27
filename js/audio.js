@@ -43,74 +43,74 @@ export class SoundFX {
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
   }
 
-  // Core wooden knock transient: filtered click + resonant wood body mode
+  // Warm, lower-toned comforting wooden knock transient
   _woodKnock(startTime, gain = 0.22, pitch = 1.0, hard = true) {
     if (!this.ctx || !this.noiseBuf || !this.master) return;
 
-    // 1. Crisp bandpass noise crack (contact transient)
+    // 1. Softened bandpass noise tap (warm contact transient)
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime((hard ? 1650 : 950) * pitch, startTime);
-    bp.Q.value = hard ? 2.6 : 1.7;
+    bp.frequency.setValueAtTime((hard ? 960 : 620) * pitch, startTime);
+    bp.Q.value = hard ? 1.8 : 1.3;
 
     const ng = this.ctx.createGain();
     ng.gain.setValueAtTime(0.0001, startTime);
-    ng.gain.linearRampToValueAtTime(gain * (hard ? 0.95 : 0.72), startTime + 0.002);
-    ng.gain.exponentialRampToValueAtTime(0.0001, startTime + (hard ? 0.026 : 0.036));
+    ng.gain.linearRampToValueAtTime(gain * (hard ? 0.78 : 0.6), startTime + 0.0025);
+    ng.gain.exponentialRampToValueAtTime(0.0001, startTime + (hard ? 0.028 : 0.04));
     src.connect(bp);
     bp.connect(ng);
     ng.connect(this.master);
     src.start(startTime);
-    src.stop(startTime + 0.045);
+    src.stop(startTime + 0.048);
 
-    // 2. Hollow hardwood body resonance (primary mode)
+    // 2. Deeper, comforting hardwood body resonance
     const o1 = this.ctx.createOscillator();
     const g1 = this.ctx.createGain();
     o1.type = 'triangle';
-    const f1 = (hard ? 520 : 285) * pitch;
-    o1.frequency.setValueAtTime(f1 * 1.16, startTime);
-    o1.frequency.exponentialRampToValueAtTime(f1 * 0.76, startTime + 0.042);
+    const f1 = (hard ? 310 : 185) * pitch;
+    o1.frequency.setValueAtTime(f1 * 1.12, startTime);
+    o1.frequency.exponentialRampToValueAtTime(f1 * 0.78, startTime + 0.048);
     g1.gain.setValueAtTime(0.0001, startTime);
-    g1.gain.linearRampToValueAtTime(gain * 0.65, startTime + 0.0018);
-    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.048);
+    g1.gain.linearRampToValueAtTime(gain * 0.72, startTime + 0.0022);
+    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.056);
     o1.connect(g1);
     g1.connect(this.master);
     o1.start(startTime);
-    o1.stop(startTime + 0.052);
+    o1.stop(startTime + 0.062);
 
-    // 3. Secondary woody overtone
+    // 3. Soft lower overtone for warmth
     const o2 = this.ctx.createOscillator();
     const g2 = this.ctx.createGain();
     o2.type = 'sine';
-    const f2 = (hard ? 1120 : 620) * pitch;
+    const f2 = (hard ? 640 : 395) * pitch;
     o2.frequency.setValueAtTime(f2, startTime);
-    o2.frequency.exponentialRampToValueAtTime(f2 * 0.84, startTime + 0.024);
+    o2.frequency.exponentialRampToValueAtTime(f2 * 0.85, startTime + 0.026);
     g2.gain.setValueAtTime(0.0001, startTime);
-    g2.gain.linearRampToValueAtTime(gain * 0.28, startTime + 0.0015);
-    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.026);
+    g2.gain.linearRampToValueAtTime(gain * 0.18, startTime + 0.0018);
+    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.03);
     o2.connect(g2);
     g2.connect(this.master);
     o2.start(startTime);
-    o2.stop(startTime + 0.03);
+    o2.stop(startTime + 0.034);
   }
 
   // Soft muted felt thud when a wooden die lands on the tray
-  _feltThud(startTime, gain = 0.16, pitch = 1.0) {
+  _feltThud(startTime, gain = 0.18, pitch = 1.0) {
     if (!this.ctx || !this.master) return;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(145 * pitch, startTime);
-    o.frequency.exponentialRampToValueAtTime(62 * pitch, startTime + 0.058);
+    o.frequency.setValueAtTime(112 * pitch, startTime);
+    o.frequency.exponentialRampToValueAtTime(46 * pitch, startTime + 0.072);
     g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(gain, startTime + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.068);
+    g.gain.linearRampToValueAtTime(gain, startTime + 0.0035);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.082);
     o.connect(g);
     g.connect(this.master);
     o.start(startTime);
-    o.stop(startTime + 0.072);
+    o.stop(startTime + 0.088);
   }
 
   playClick() {

@@ -1,0 +1,8 @@
+Clatter v1.2.0 — Sleeker Tray, Smaller Dice, Upright Righting & Warmer Audio
+
+- Reduced 3D die size by ~30% (1.05 -> 0.74, bevel radius 0.11 -> 0.08) for cleaner tumbles and more room to scatter.
+- Thinned the wooden tray rim by ~80% (0.56 -> 0.11, wall height 0.72 -> 0.45) and reframed the camera closer so the felt tray fills the viewport.
+- Strengthened floor-settle guarantees so dice never stay stacked or tilted: cocked/perched dice are pushed outward onto open felt, followed by a flat-on-floor horizontal separation pass.
+- Added automatic upright righting ~0.95s after landing: all dice (including locked ones) smoothly spin upright in place for easy reading while remaining tappable immediately.
+- Lowered and warmed the procedural wooden dice resonance and felt thud in js/audio.js for a deeper, more comforting sound.
+- Bumped version and all internal ES module cache-busting query strings to v1.2.0.

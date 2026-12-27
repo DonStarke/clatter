@@ -1,8 +1,8 @@
 // Mobile DeviceMotion shake-to-roll sensor (tuned to prevent accidental rolls)
 
-import { state } from './state.js?v=1.1.1';
-import { sfx } from './audio.js?v=1.1.1';
-import { rerollUnlocked } from './game.js?v=1.1.1';
+import { state } from './state.js?v=1.2.0';
+import { sfx } from './audio.js?v=1.2.0';
+import { rerollUnlocked } from './game.js?v=1.2.0';
 
 // Tuning knobs: require an intentional multi-peak shake, not a gentle lower/tilt
 const SHAKE_THRESHOLD = 17.5;    // m/s² linear acceleration per peak

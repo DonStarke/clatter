@@ -1,6 +1,6 @@
 // LocalStorage persistence for continuing an in-progress run
 
-import { state } from './state.js?v=1.1.1';
+import { state } from './state.js?v=1.2.0';
 
 const SAVE_KEY = 'clatter_save_v1';
 

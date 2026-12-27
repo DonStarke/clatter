@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.1.1';
-import { state, elTray } from './state.js?v=1.1.1';
-import { sfx } from './audio.js?v=1.1.1';
-import { renderRack } from './scoring.js?v=1.1.1';
-import { updateHUD } from './ui.js?v=1.1.1';
+import { LETTER_PTS } from './constants.js?v=1.2.0';
+import { state, elTray } from './state.js?v=1.2.0';
+import { sfx } from './audio.js?v=1.2.0';
+import { renderRack } from './scoring.js?v=1.2.0';
+import { updateHUD } from './ui.js?v=1.2.0';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,16 +17,16 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.1.1';
+} from './materials3d.js?v=1.2.0';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
-const DIE_SIZE = 1.05;
+const DIE_SIZE = 0.74;
 const DIE_HALF = DIE_SIZE / 2;
-const DIE_RADIUS = 0.11;
+const DIE_RADIUS = 0.08;
 const FACE_PLANE_SIZE = DIE_SIZE * 0.82;
-const WALL_HEIGHT = 0.72;
-const WALL_THICKNESS = 0.56;
+const WALL_HEIGHT = 0.45;
+const WALL_THICKNESS = 0.11;
 const FIXED_DT = 1 / 60;
 
 // Face index (0..5) matches constants.js and starter pouch order
@@ -82,6 +82,7 @@ let lastFrameTs = 0;
 let lastClackTs = 0;
 let rollElapsed = 0;
 let settleHold = 0;
+let rightingCountdown = -1;
 let initialized = false;
 
 export function setDieClickHandler(fn) {
@@ -126,20 +127,20 @@ function updateCameraProjection() {
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
 
-  // Frame the full wooden rim comfortably from a slightly angled overhead view
-  const outerW = trayW + WALL_THICKNESS * 2.15;
-  const outerD = trayD + WALL_THICKNESS * 2.15;
+  // Frame the full sleek wooden rim tightly so felt fills the viewport and letters stay crisp
+  const outerW = trayW + WALL_THICKNESS * 2.25;
+  const outerD = trayD + WALL_THICKNESS * 2.25;
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
-  const distV = (outerD * 0.56) / Math.tan(vFov / 2);
-  const distH = (outerW * 0.55) / Math.tan(hFov / 2);
-  const dist = Math.max(distV, distH) * 1.04;
+  const distV = (outerD * 0.53) / Math.tan(vFov / 2);
+  const distH = (outerW * 0.53) / Math.tan(hFov / 2);
+  const dist = Math.max(distV, distH) * 0.99;
 
-  // Subtle ~13° tilt gives rich 3D depth on sides/walls while keeping letters crisp & readable
-  const tilt = THREE.MathUtils.degToRad(13);
+  // Subtle ~12° tilt gives 3D depth on sides/walls while keeping smaller dice super readable
+  const tilt = THREE.MathUtils.degToRad(12);
   camera.position.set(0, Math.cos(tilt) * dist, Math.sin(tilt) * dist);
-  camera.lookAt(0, 0, 0.08);
+  camera.lookAt(0, 0, 0.04);
 }
 
 let lastTrayW = 0;
@@ -211,8 +212,8 @@ function buildTrayGeometry(force = false) {
   });
 
   const outerW = trayW + WALL_THICKNESS * 2;
-  const wallNSGeo = new RoundedBoxGeometry(outerW, WALL_HEIGHT, WALL_THICKNESS, 3, 0.07);
-  const wallEWGeo = new RoundedBoxGeometry(WALL_THICKNESS, WALL_HEIGHT, trayD + 0.08, 3, 0.07);
+  const wallNSGeo = new RoundedBoxGeometry(outerW, WALL_HEIGHT, WALL_THICKNESS, 3, 0.025);
+  const wallEWGeo = new RoundedBoxGeometry(WALL_THICKNESS, WALL_HEIGHT, trayD + 0.04, 3, 0.025);
 
   const wNorth = new THREE.Mesh(wallNSGeo, woodMat);
   wNorth.position.set(0, WALL_HEIGHT / 2, -trayD / 2 - WALL_THICKNESS / 2);
@@ -474,7 +475,7 @@ function buildDie3D(die) {
 
   // Crisp padlock sprite floating beside locked dice
   const lockSprite = new THREE.Sprite(lockSpriteMat);
-  lockSprite.scale.set(0.42, 0.42, 1);
+  lockSprite.scale.set(0.32, 0.32, 1);
   lockSprite.renderOrder = 20;
   lockSprite.visible = false;
   scene.add(lockSprite);
@@ -538,11 +539,11 @@ function syncVisualToBody(p) {
 
   const rx = p.body.position.x;
   const rz = p.body.position.z;
-  p.lockRing.position.set(rx, 0.018, rz);
+  p.lockRing.position.set(rx, 0.016, rz);
   p.lockRing.rotation.y = 0;
-  p.rackRing.position.set(rx, 0.014, rz);
+  p.rackRing.position.set(rx, 0.012, rz);
   p.rackRing.rotation.y = 0;
-  p.lockSprite.position.set(rx + 0.48, p.body.position.y + 0.56, rz - 0.44);
+  p.lockSprite.position.set(rx + 0.34, p.body.position.y + 0.42, rz - 0.32);
 }
 
 export function syncDieClasses() {
@@ -669,6 +670,7 @@ export function triggerPhysicsRoll(onlyUnlocked = true) {
   state.isRolling = true;
   rollElapsed = 0;
   settleHold = 0;
+  rightingCountdown = -1;
 
   const spawnSlots = getSlotPositions(toRoll.length);
   // Shuffle slots so dice scatter organically across the tray
@@ -734,17 +736,43 @@ export function physicsStep(ts) {
   const now = performance.now();
   let stillMoving = 0;
 
+  // Smoothly right all dice upright in place ~0.95s after settling (including locked dice)
+  if (!state.isRolling && rightingCountdown >= 0) {
+    rightingCountdown -= dt;
+    if (rightingCountdown <= 0) {
+      rightingCountdown = -1;
+      const startNow = performance.now();
+      physicsList.forEach(p => {
+        if (p.die.shattered || p.flipAnim) return;
+        const fromQ = new THREE.Quaternion(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+        const toQ = getTargetQuaternionForFace(p.die.topFace, 0);
+        // Only animate if noticeably rotated away from upright
+        if (fromQ.angleTo(toQ) > 0.03) {
+          p.flipAnim = {
+            startTs: startNow,
+            duration: 360,
+            fromQuat: fromQ,
+            toQuat: toQ,
+            baseY: DIE_HALF,
+            hopHeight: 0.08
+          };
+        }
+      });
+    }
+  }
+
   for (let i = 0; i < physicsList.length; i++) {
     const p = physicsList[i];
     if (p.die.shattered) continue;
 
-    // Handle smooth flip animation for SET FACE token
+    // Handle smooth flip / upright-righting animation
     if (p.flipAnim) {
       const t = Math.min(1, (now - p.flipAnim.startTs) / p.flipAnim.duration);
       const ease = 1 - Math.pow(1 - t, 3);
       tmpQuat.copy(p.flipAnim.fromQuat).slerp(p.flipAnim.toQuat, ease);
       p.body.quaternion.set(tmpQuat.x, tmpQuat.y, tmpQuat.z, tmpQuat.w);
-      p.body.position.y = p.flipAnim.baseY + Math.sin(t * Math.PI) * 0.65;
+      const hop = p.flipAnim.hopHeight !== undefined ? p.flipAnim.hopHeight : 0.48;
+      p.body.position.y = p.flipAnim.baseY + Math.sin(t * Math.PI) * hop;
       if (t >= 1) {
         p.body.position.y = p.flipAnim.baseY;
         p.body.velocity.set(0, 0, 0);
@@ -759,27 +787,47 @@ export function physicsStep(ts) {
     if (state.isRolling && p.body.type === CANNON.Body.DYNAMIC) {
       const linSpeed = p.body.velocity.length();
       const angSpeed = p.body.angularVelocity.length();
-      const isSlow = linSpeed < 0.22 && angSpeed < 0.28;
+      const isSlow = linSpeed < 0.24 && angSpeed < 0.30;
 
       if (!isSlow && p.body.sleepState !== CANNON.Body.SLEEPING) {
         stillMoving++;
       } else {
-        // Check if die is precariously cocked or perched on another die
+        // Strictly ensure dice never stay precariously cocked or stacked on top of another die
         tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
         const { alignment } = detectTopFaceFromQuat(tmpQuat);
-        const isCocked = alignment < 0.88;
-        const isStacked = p.body.position.y > DIE_SIZE * 0.68;
+        const isCocked = alignment < 0.96;
+        const isStacked = p.body.position.y > DIE_HALF + 0.05;
 
-        if ((isCocked || isStacked) && p.nudgeCount < 3) {
+        if ((isCocked || isStacked) && p.nudgeCount < 6) {
           p.nudgeCount++;
           p.body.wakeUp();
-          const pushX = (Math.random() - 0.5) * 3.4;
-          const pushZ = (Math.random() - 0.5) * 3.4;
-          p.body.velocity.set(pushX, 2.2, pushZ);
+          // Push away from any die underneath so it slides cleanly onto open felt
+          let px = -p.body.position.x * 0.4;
+          let pz = -p.body.position.z * 0.4;
+          let foundBelow = false;
+          for (let j = 0; j < physicsList.length; j++) {
+            const other = physicsList[j];
+            if (other === p || other.die.shattered) continue;
+            const dx = p.body.position.x - other.body.position.x;
+            const dz = p.body.position.z - other.body.position.z;
+            const d = Math.hypot(dx, dz);
+            if (d < DIE_SIZE * 1.15) {
+              foundBelow = true;
+              const inv = d > 0.02 ? 1 / d : 1;
+              px = (d > 0.02 ? dx * inv : Math.cos(Math.random() * Math.PI * 2)) * 3.8;
+              pz = (d > 0.02 ? dz * inv : Math.sin(Math.random() * Math.PI * 2)) * 3.8;
+              break;
+            }
+          }
+          if (!foundBelow) {
+            px += (Math.random() - 0.5) * 2.8;
+            pz += (Math.random() - 0.5) * 2.8;
+          }
+          p.body.velocity.set(px, isStacked ? 1.8 : 1.1, pz);
           p.body.angularVelocity.set(
-            (Math.random() - 0.5) * 8,
-            (Math.random() - 0.5) * 4,
-            (Math.random() - 0.5) * 8
+            (Math.random() - 0.5) * 6,
+            (Math.random() - 0.5) * 3,
+            (Math.random() - 0.5) * 6
           );
           stillMoving++;
         }
@@ -797,28 +845,65 @@ export function physicsStep(ts) {
       settleHold = 0;
     }
 
-    // Finish roll cleanly once settled (or safety timeout at 4.2s)
-    if (settleHold > 0.24 || rollElapsed > 4.2) {
+    // Finish roll cleanly once settled (or safety timeout at 4.0s)
+    if (settleHold > 0.22 || rollElapsed > 4.0) {
       state.isRolling = false;
-      physicsList.forEach(p => {
-        if (p.die.shattered) return;
+
+      // Guarantee every non-shattered die sits flat on the floor without horizontal overlap
+      const alive = physicsList.filter(p => !p.die.shattered);
+      const minSep = DIE_SIZE * 1.12;
+      const clampX = trayW * 0.5 - DIE_SIZE * 0.62;
+      const clampZ = trayD * 0.5 - DIE_SIZE * 0.62;
+
+      for (let pass = 0; pass < 6; pass++) {
+        for (let i = 0; i < alive.length; i++) {
+          const a = alive[i];
+          for (let j = i + 1; j < alive.length; j++) {
+            const b = alive[j];
+            const dx = b.body.position.x - a.body.position.x;
+            const dz = b.body.position.z - a.body.position.z;
+            const d = Math.hypot(dx, dz) || 0.001;
+            if (d < minSep) {
+              const push = (minSep - d) * 0.52;
+              const nx = dx / d;
+              const nz = dz / d;
+              if (!a.die.locked && !b.die.locked) {
+                a.body.position.x = THREE.MathUtils.clamp(a.body.position.x - nx * push, -clampX, clampX);
+                a.body.position.z = THREE.MathUtils.clamp(a.body.position.z - nz * push, -clampZ, clampZ);
+                b.body.position.x = THREE.MathUtils.clamp(b.body.position.x + nx * push, -clampX, clampX);
+                b.body.position.z = THREE.MathUtils.clamp(b.body.position.z + nz * push, -clampZ, clampZ);
+              } else if (!a.die.locked) {
+                a.body.position.x = THREE.MathUtils.clamp(a.body.position.x - nx * push * 2, -clampX, clampX);
+                a.body.position.z = THREE.MathUtils.clamp(a.body.position.z - nz * push * 2, -clampZ, clampZ);
+              } else if (!b.die.locked) {
+                b.body.position.x = THREE.MathUtils.clamp(b.body.position.x + nx * push * 2, -clampX, clampX);
+                b.body.position.z = THREE.MathUtils.clamp(b.body.position.z + nz * push * 2, -clampZ, clampZ);
+              }
+            }
+          }
+        }
+      }
+
+      alive.forEach(p => {
         tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
-        const { faceIdx, alignment } = detectTopFaceFromQuat(tmpQuat);
+        const { faceIdx } = detectTopFaceFromQuat(tmpQuat);
         p.die.topFace = faceIdx;
         p.settled = true;
 
-        // If safety timeout hit while slightly tilted, gently flatten to detected face
-        if (alignment < 0.94 && !p.die.locked) {
-          const euler = new THREE.Euler().setFromQuaternion(tmpQuat, 'YXZ');
-          const flat = getTargetQuaternionForFace(faceIdx, euler.y);
-          p.body.quaternion.set(flat.x, flat.y, flat.z, flat.w);
-          p.body.position.y = Math.max(DIE_HALF, Math.min(DIE_HALF + 0.01, p.body.position.y));
-        }
+        // Guarantee perfectly flat on floor preserving current yaw (before the ~1s upright spin)
+        const euler = new THREE.Euler().setFromQuaternion(tmpQuat, 'YXZ');
+        const flat = getTargetQuaternionForFace(faceIdx, euler.y);
+        p.body.quaternion.set(flat.x, flat.y, flat.z, flat.w);
+        p.body.position.y = DIE_HALF;
         p.body.velocity.set(0, 0, 0);
         p.body.angularVelocity.set(0, 0, 0);
         p.body.sleep();
         syncVisualToBody(p);
       });
+
+      // Trigger smooth in-place upright righting ~0.95s after landing
+      rightingCountdown = 0.95;
+
       syncDieClasses();
       renderRack();
       updateHUD();
