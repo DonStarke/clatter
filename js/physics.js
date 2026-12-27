@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.3.0';
-import { state, elTray } from './state.js?v=1.3.0';
-import { sfx } from './audio.js?v=1.3.0';
-import { renderRack } from './scoring.js?v=1.3.0';
-import { updateHUD } from './ui.js?v=1.3.0';
+import { LETTER_PTS } from './constants.js?v=1.3.1';
+import { state, elTray } from './state.js?v=1.3.1';
+import { sfx } from './audio.js?v=1.3.1';
+import { renderRack } from './scoring.js?v=1.3.1';
+import { updateHUD } from './ui.js?v=1.3.1';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,7 +17,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.3.0';
+} from './materials3d.js?v=1.3.1';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -703,20 +703,20 @@ export function applyLiveShakeForce({ ax = 0, ay = 0, az = 0, mag = 0, wx = 0, w
   rollElapsed = 0;
   settleHold = 0;
 
-  // Map phone tilt gravity into tray world space (clamped so gravity stays playable)
-  const tiltX = THREE.MathUtils.clamp(-gx * 1.15, -13, 13);
-  const tiltZ = THREE.MathUtils.clamp(gy * 1.15, -13, 13);
+  // Map phone tilt gravity into tray world space (aligned to portrait screen axes)
+  const tiltX = THREE.MathUtils.clamp(gy * 1.15, -13, 13);
+  const tiltZ = THREE.MathUtils.clamp(gx * 1.15, -13, 13);
   const tiltDown = THREE.MathUtils.clamp(-Math.abs(gz) * 2.4 - 12, -32, -16);
   tmpGravityTarget.set(tiltX, tiltDown, tiltZ);
 
   const gyroMag = Math.hypot(wx, wy, wz);
-  const energy = mag + gyroMag * 1.35;
-  const strength = Math.min(2.4, Math.max(0.35, energy / 10));
+  const energy = mag + gyroMag * 1.25;
+  const strength = Math.min(2.4, Math.max(0.35, energy / 11));
 
-  // Inertia from linear box acceleration: moving the box right pushes dice left toward the trailing wall
-  const inertiaX = THREE.MathUtils.clamp(-ax * 1.05, -18, 18);
-  const inertiaZ = THREE.MathUtils.clamp(ay * 1.05, -18, 18);
-  const lift = THREE.MathUtils.clamp(Math.abs(az) * 0.55 + energy * 0.34, 2.8, 14.0);
+  // Inertia from linear box acceleration (aligned with portrait screen axes)
+  const inertiaX = THREE.MathUtils.clamp(-ay * 1.05, -18, 18);
+  const inertiaZ = THREE.MathUtils.clamp(ax * 1.05, -18, 18);
+  const lift = THREE.MathUtils.clamp(Math.abs(az) * 0.55 + energy * 0.32, 2.6, 13.5);
 
   physicsList.forEach(p => {
     if (p.die.shattered || p.die.locked || p.body.type !== CANNON.Body.DYNAMIC) return;
@@ -729,12 +729,12 @@ export function applyLiveShakeForce({ ax = 0, ay = 0, az = 0, mag = 0, wx = 0, w
     const swirlX = -pz * wy * 1.4;
     const swirlZ = px * wy * 1.4;
 
-    // Rotational pitch/roll whip from gyro beta (wx) and gamma (wz)
-    const whipX = THREE.MathUtils.clamp(-wz * 1.65, -10, 10);
-    const whipZ = THREE.MathUtils.clamp(wx * 1.65, -10, 10);
+    // Rotational pitch/roll whip aligned with screen left/right (X) and up/down (Z)
+    const whipX = THREE.MathUtils.clamp(wx * 1.65, -10, 10);
+    const whipZ = THREE.MathUtils.clamp(-wz * 1.65, -10, 10);
 
-    const jx = (Math.random() - 0.5) * 3.6 * strength;
-    const jz = (Math.random() - 0.5) * 3.6 * strength;
+    const jx = (Math.random() - 0.5) * 3.4 * strength;
+    const jz = (Math.random() - 0.5) * 3.4 * strength;
     const jy = lift * (0.62 + Math.random() * 0.5) * (p.body.position.y < 1.25 ? 1 : 0.32);
 
     p.body.velocity.x = THREE.MathUtils.clamp(p.body.velocity.x * 0.52 + (inertiaX + swirlX + whipX + jx) * 0.56, -13.5, 13.5);
@@ -743,17 +743,17 @@ export function applyLiveShakeForce({ ax = 0, ay = 0, az = 0, mag = 0, wx = 0, w
       p.body.velocity.y = Math.max(p.body.velocity.y, jy * 0.52);
     }
 
-    // Direct 3D spin correlated with gyroscope angular velocity + translational tumble
+    // Direct 3D spin matched to tray motion axes
     p.body.angularVelocity.x = THREE.MathUtils.clamp(
-      p.body.angularVelocity.x * 0.6 + (wx * 2.8 + inertiaZ * 0.55 + (Math.random() - 0.5) * 7),
+      p.body.angularVelocity.x * 0.6 + (wz * 2.6 + inertiaZ * 0.55 + (Math.random() - 0.5) * 7),
       -26, 26
     );
     p.body.angularVelocity.y = THREE.MathUtils.clamp(
-      p.body.angularVelocity.y * 0.6 + (wy * 3.1 + (Math.random() - 0.5) * 6),
+      p.body.angularVelocity.y * 0.6 + (wy * 3.0 + (Math.random() - 0.5) * 6),
       -24, 24
     );
     p.body.angularVelocity.z = THREE.MathUtils.clamp(
-      p.body.angularVelocity.z * 0.6 + (wz * 2.8 - inertiaX * 0.55 + (Math.random() - 0.5) * 7),
+      p.body.angularVelocity.z * 0.6 + (wx * 2.6 - inertiaX * 0.55 + (Math.random() - 0.5) * 7),
       -26, 26
     );
   });

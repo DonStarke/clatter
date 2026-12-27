@@ -1,0 +1,5 @@
+Clatter v1.3.1 — Fix Swapped Tilt/Shake Axes & Less Sensitive Shake Activation
+
+- Swapped X/Z mapping in applyLiveShakeForce() in js/physics.js so tilting/shaking up and down moves dice up and down, and tilting/shaking left and right moves dice left and right on screen.
+- Raised shake start threshold in js/shake.js (START_ENERGY_THRESHOLD 6.8 -> 13.5, ACTIVE_ENERGY_THRESHOLD 3.5 -> 4.8) and added a 2-hit confirmation window (280ms) so casual phone tilts or pickups no longer trigger an accidental reroll.
+- Bumped version and all internal ES module cache-busting query strings to v1.3.1.

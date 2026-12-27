@@ -1,25 +1,27 @@
 // Mobile DeviceMotion 6-DOF shake-to-roll sensor
 // Couples live accelerometer, gyroscope (rotationRate), and gravity tilt to 3D dice physics
 
-import { state, showToast } from './state.js?v=1.3.0';
-import { sfx } from './audio.js?v=1.3.0';
-import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=1.3.0';
-import { updateHUD } from './ui.js?v=1.3.0';
-import { saveRun } from './save.js?v=1.3.0';
+import { state, showToast } from './state.js?v=1.3.1';
+import { sfx } from './audio.js?v=1.3.1';
+import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=1.3.1';
+import { updateHUD } from './ui.js?v=1.3.1';
+import { saveRun } from './save.js?v=1.3.1';
 
 const DEG2RAD = Math.PI / 180;
 
-// Combined accelerometer (m/s²) + gyroscope (rad/s * 1.35) energy thresholds
-const START_ENERGY_THRESHOLD = 6.8;   // responsive start for shaking or wrist-whipping
-const ACTIVE_ENERGY_THRESHOLD = 3.5;  // keeps dice tumbling while shaking/tilting actively
+// Combined accelerometer (m/s²) + gyroscope (rad/s * 1.25) energy thresholds
+const START_ENERGY_THRESHOLD = 13.5;  // requires an intentional shake (ignores casual tilts/pickups)
+const ACTIVE_ENERGY_THRESHOLD = 4.8;  // keeps dice tumbling responsively once shaking starts
+const START_CONFIRM_WINDOW_MS = 280;  // require 2 strong readings within this window to begin
 const SHAKE_STOP_MS = 280;            // calm duration before letting dice settle flat
 const MIN_IMPULSE_GAP_MS = 38;        // rate limit physics updates (~26 Hz)
 const MIN_SOUND_GAP_MS = 65;          // rate limit rattle audio bursts
-const POST_SETTLE_COOLDOWN_MS = 420;  // brief pause after releasing a shake
+const POST_SETTLE_COOLDOWN_MS = 480;  // brief pause after releasing a shake
 
 let gx = 0, gy = 0, gz = -9.8, gInit = false;
 let motionEvents = 0;
 let shakeActive = false;
+let startHitTs = 0;
 let lastActiveMotionTs = 0;
 let lastImpulseTs = 0;
 let lastSoundTs = 0;
@@ -88,18 +90,28 @@ export function handleMotion(e) {
 
   const mag = Math.hypot(ax, ay, az);
   const gyroMag = Math.hypot(wx, wy, wz);
-  const energy = mag + gyroMag * 1.35;
+  const energy = mag + gyroMag * 1.25;
   const now = Date.now();
 
   if (!shakeEnabledCheck()) {
+    startHitTs = 0;
     if (shakeActive) finishActiveShake();
     return;
   }
 
   if (!shakeActive) {
     if (now - lastEndTs < POST_SETTLE_COOLDOWN_MS) return;
-    if (energy < START_ENERGY_THRESHOLD) return;
+    if (energy < START_ENERGY_THRESHOLD) {
+      if (startHitTs && now - startHitTs > START_CONFIRM_WINDOW_MS) startHitTs = 0;
+      return;
+    }
     if (state.isScoring || state.isRolling) return;
+    // Confirm 2 strong readings within window so a brief bump/tilt never spends a reroll
+    if (!startHitTs || now - startHitTs > START_CONFIRM_WINDOW_MS) {
+      startHitTs = now;
+      return;
+    }
+    startHitTs = 0;
     if (state.rerolls <= 0) {
       lastEndTs = now;
       showToast('No re-rolls left this turn');
