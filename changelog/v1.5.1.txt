@@ -1,0 +1,5 @@
+Clatter v1.5.1 — Automatic Free Re-Roll When No Word Is Possible
+
+- Added fast playable-word check in js/dictionary.js (hasPlayableWord) using a Uint32Array 26-bit letter mask over CSW24 words of length 2–7, excluding already-played words in the current encounter.
+- In js/physics.js, after a roll settles in British Scrabble Dictionary mode, if no valid unused word can be formed from the dice, the game shows "No word possible — free auto re-roll!" and automatically re-rolls all dice for free (without spending a turn or reroll, capped at 5 consecutive auto-rerolls as a safety guard).
+- Bumped APP_VERSION and all cache-busting query strings to v1.5.1.

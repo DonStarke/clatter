@@ -1,7 +1,7 @@
 // HUD updates, definition card, die info pop-up, and modal rendering (Pouch, End Encounter)
 
-import { LETTER_PTS, MAT_META } from './constants.js?v=1.5.0';
-import { state, elModeBanner } from './state.js?v=1.5.0';
+import { LETTER_PTS, MAT_META } from './constants.js?v=1.5.1';
+import { state, elModeBanner } from './state.js?v=1.5.1';
 
 export function updateHUD() {
   document.getElementById('enc-badge').textContent = `ENC ${state.encounter}`;

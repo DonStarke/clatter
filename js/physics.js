@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.5.0';
-import { state, elTray } from './state.js?v=1.5.0';
-import { sfx } from './audio.js?v=1.5.0';
-import { renderRack } from './scoring.js?v=1.5.0';
-import { updateHUD, showDieInfoTip, hideDieInfoTip } from './ui.js?v=1.5.0';
-import { saveRun } from './save.js?v=1.5.0';
+import { LETTER_PTS } from './constants.js?v=1.5.1';
+import { state, elTray, showToast } from './state.js?v=1.5.1';
+import { sfx } from './audio.js?v=1.5.1';
+import { renderRack } from './scoring.js?v=1.5.1';
+import { updateHUD, showDieInfoTip, hideDieInfoTip } from './ui.js?v=1.5.1';
+import { saveRun } from './save.js?v=1.5.1';
+import { isDictionaryReady, initDictionary, hasPlayableWord } from './dictionary.js?v=1.5.1';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -18,7 +19,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.5.0';
+} from './materials3d.js?v=1.5.1';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -92,6 +93,48 @@ let settleHold = 0;
 let rightingCountdown = -1;
 let liveShaking = false;
 let initialized = false;
+let autoRerollCount = 0;
+let autoRerollTimer = null;
+const MAX_AUTO_REROLLS = 5;
+
+function clearAutoRerollTimer() {
+  if (autoRerollTimer !== null) {
+    clearTimeout(autoRerollTimer);
+    autoRerollTimer = null;
+  }
+}
+
+function checkPlayableOrAutoReroll(alive) {
+  if (state.dictMode !== 'uk' || alive.length < 2) {
+    autoRerollCount = 0;
+    return;
+  }
+  const letters = alive.map(p => p.die.faces[p.die.topFace]);
+  const runCheck = () => {
+    if (state.isRolling || state.isScoring || state.isChecking || state.dictMode !== 'uk') return;
+    if (hasPlayableWord(letters, state.playedWords)) {
+      autoRerollCount = 0;
+      return;
+    }
+    if (autoRerollCount >= MAX_AUTO_REROLLS) return;
+    autoRerollCount++;
+    rightingCountdown = -1;
+    showToast('No word possible — free auto re-roll!', 2200);
+    clearAutoRerollTimer();
+    autoRerollTimer = setTimeout(() => {
+      autoRerollTimer = null;
+      if (!state.isRolling && !state.isScoring && !state.isChecking) {
+        triggerPhysicsRoll(false, true);
+      }
+    }, 600);
+  };
+
+  if (isDictionaryReady()) {
+    runCheck();
+  } else {
+    initDictionary().then(() => runCheck());
+  }
+}
 
 export function setDieClickHandler(fn) {
   dieClickHandler = fn;
@@ -771,6 +814,8 @@ export function startLiveShake() {
   initEngine();
   dragState = null;
   hideDieInfoTip();
+  clearAutoRerollTimer();
+  autoRerollCount = 0;
   const toShake = physicsList.filter(p => !p.die.shattered && !p.die.locked);
   const locked = physicsList.filter(p => !p.die.shattered && p.die.locked);
   if (toShake.length === 0) return false;
@@ -876,11 +921,13 @@ export function endLiveShake() {
   settleHold = 0;
 }
 
-export function triggerPhysicsRoll(onlyUnlocked = true) {
+export function triggerPhysicsRoll(onlyUnlocked = true, isAutoReroll = false) {
   initEngine();
   liveShaking = false;
   dragState = null;
   hideDieInfoTip();
+  clearAutoRerollTimer();
+  if (!isAutoReroll) autoRerollCount = 0;
 
   // Compute non-overlapping spawn positions above the tray so tossed dice never clip into each other
   const toRoll = physicsList.filter(p => !p.die.shattered && !(onlyUnlocked && p.die.locked));
@@ -1147,6 +1194,9 @@ export function physicsStep(ts) {
       renderRack();
       updateHUD();
       saveRun();
+
+      // Check if any valid British Scrabble word exists; if not, auto re-roll for free
+      checkPlayableOrAutoReroll(alive);
     }
   }
 

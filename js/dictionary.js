@@ -4,6 +4,8 @@ const CSW24_URL = 'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionarie
 const DEF_API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
 
 let wordSet = null;
+let shortWords = [];       // Words of length 2..7 (fast playable-word check)
+let shortWordMasks = null; // Uint32Array of 26-bit letter presence masks
 let loadPromise = null;
 let loadFailed = false;
 
@@ -27,12 +29,30 @@ export function initDictionary() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       const nextSet = new Set();
+      const nextShort = [];
+      const maskArr = [];
       const lines = text.split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
         const w = lines[i].trim().toUpperCase();
-        if (w.length >= 2) nextSet.add(w);
+        if (w.length < 2) continue;
+        nextSet.add(w);
+        if (w.length <= 7) {
+          let mask = 0;
+          let validAlpha = true;
+          for (let j = 0; j < w.length; j++) {
+            const code = w.charCodeAt(j) - 65;
+            if (code < 0 || code > 25) { validAlpha = false; break; }
+            mask |= (1 << code);
+          }
+          if (validAlpha) {
+            nextShort.push(w);
+            maskArr.push(mask);
+          }
+        }
       }
       wordSet = nextSet;
+      shortWords = nextShort;
+      shortWordMasks = new Uint32Array(maskArr);
       loadFailed = false;
       return wordSet;
     } catch (_) {
@@ -43,6 +63,56 @@ export function initDictionary() {
   })();
 
   return loadPromise;
+}
+
+/**
+ * Checks whether at least one valid unused British Scrabble word (length >= 2)
+ * can be formed from the given array of uppercase letters.
+ * Returns true if the dictionary is not yet loaded so the game never stalls or loops.
+ */
+export function hasPlayableWord(letters, excludedWords = []) {
+  if (!wordSet || !shortWordMasks || shortWords.length === 0) return true;
+  if (!Array.isArray(letters) || letters.length < 2) return false;
+
+  const handCounts = new Uint8Array(26);
+  let handMask = 0;
+  for (let i = 0; i < letters.length; i++) {
+    const ch = String(letters[i] || '').toUpperCase();
+    const code = ch.charCodeAt(0) - 65;
+    if (code >= 0 && code <= 25) {
+      handCounts[code]++;
+      handMask |= (1 << code);
+    }
+  }
+
+  const excluded = excludedWords && excludedWords.length ? new Set(excludedWords.map(w => w.toUpperCase())) : null;
+  const maxLen = letters.length;
+  const wordCounts = new Uint8Array(26);
+
+  for (let i = 0; i < shortWords.length; i++) {
+    // Bitmask pre-filter skips ~99.8% of non-matching words in a single bitwise op
+    if ((shortWordMasks[i] & ~handMask) !== 0) continue;
+    const w = shortWords[i];
+    if (w.length > maxLen) continue;
+    if (excluded && excluded.has(w)) continue;
+
+    let ok = true;
+    for (let j = 0; j < w.length; j++) {
+      const c = w.charCodeAt(j) - 65;
+      wordCounts[c]++;
+      if (wordCounts[c] > handCounts[c]) {
+        ok = false;
+        // Clear only touched entries
+        for (let k = 0; k <= j; k++) wordCounts[w.charCodeAt(k) - 65] = 0;
+        break;
+      }
+    }
+    if (ok) {
+      for (let j = 0; j < w.length; j++) wordCounts[w.charCodeAt(j) - 65] = 0;
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

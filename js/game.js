@@ -1,13 +1,13 @@
 // Core encounter lifecycle and turn actions (draw, submit, reroll)
 
-import { makeStarterPouch } from './constants.js?v=1.5.0';
-import { state, elRack, showToast, shuffle } from './state.js?v=1.5.0';
-import { sfx } from './audio.js?v=1.5.0';
-import { fetchWordDefinition } from './dictionary.js?v=1.5.0';
-import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.5.0';
-import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.5.0';
-import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard, syncEndModalDefinition } from './ui.js?v=1.5.0';
-import { saveRun, clearSave } from './save.js?v=1.5.0';
+import { makeStarterPouch } from './constants.js?v=1.5.1';
+import { state, elRack, showToast, shuffle } from './state.js?v=1.5.1';
+import { sfx } from './audio.js?v=1.5.1';
+import { fetchWordDefinition } from './dictionary.js?v=1.5.1';
+import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.5.1';
+import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.5.1';
+import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard, syncEndModalDefinition } from './ui.js?v=1.5.1';
+import { saveRun, clearSave } from './save.js?v=1.5.1';
 
 export function drawUpToSeven() {
   while (state.hand.length < 7) {
