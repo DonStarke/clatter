@@ -1,16 +1,16 @@
 // Event delegation, splash screen, tutorial wiring, and application entry point
 
-import { APP_VERSION } from './constants.js?v=1.4.0';
-import { state, elRack, showToast } from './state.js?v=1.4.0';
-import { sfx } from './audio.js?v=1.4.0';
-import { initDictionary } from './dictionary.js?v=1.4.0';
-import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, handleTrayResize } from './physics.js?v=1.4.0';
-import { renderRack } from './scoring.js?v=1.4.0';
-import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js?v=1.4.0';
-import { updateHUD, openPouchModal, openEndModal, hideDefinitionCard } from './ui.js?v=1.4.0';
-import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js?v=1.4.0';
-import { saveRun, loadSaveMeta, applySaveData } from './save.js?v=1.4.0';
-import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js?v=1.4.0';
+import { APP_VERSION } from './constants.js?v=1.5.0';
+import { state, elRack, showToast } from './state.js?v=1.5.0';
+import { sfx } from './audio.js?v=1.5.0';
+import { initDictionary } from './dictionary.js?v=1.5.0';
+import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, handleTrayResize } from './physics.js?v=1.5.0';
+import { renderRack } from './scoring.js?v=1.5.0';
+import { startEncounter, startNewRun, submitWord, rerollUnlocked } from './game.js?v=1.5.0';
+import { updateHUD, openPouchModal, openEndModal, hideDefinitionCard } from './ui.js?v=1.5.0';
+import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js?v=1.5.0';
+import { saveRun, loadSaveMeta, applySaveData } from './save.js?v=1.5.0';
+import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js?v=1.5.0';
 
 const elSplash = document.getElementById('splash-overlay');
 
@@ -149,7 +149,6 @@ document.getElementById('btn-lock').addEventListener('click', () => {
   updateHUD();
 });
 
-document.getElementById('btn-flush').addEventListener('click', flushDice);
 document.getElementById('btn-roll').addEventListener('click', rerollUnlocked);
 document.getElementById('btn-submit').addEventListener('click', submitWord);
 

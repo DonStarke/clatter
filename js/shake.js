@@ -1,11 +1,11 @@
 // Mobile DeviceMotion 6-DOF shake-to-roll sensor
 // Couples live accelerometer, gyroscope (rotationRate), and gravity tilt to 3D dice physics
 
-import { state, showToast } from './state.js?v=1.4.0';
-import { sfx } from './audio.js?v=1.4.0';
-import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=1.4.0';
-import { updateHUD } from './ui.js?v=1.4.0';
-import { saveRun } from './save.js?v=1.4.0';
+import { state, showToast } from './state.js?v=1.5.0';
+import { sfx } from './audio.js?v=1.5.0';
+import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=1.5.0';
+import { updateHUD } from './ui.js?v=1.5.0';
+import { saveRun } from './save.js?v=1.5.0';
 
 const DEG2RAD = Math.PI / 180;
 

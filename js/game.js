@@ -1,13 +1,13 @@
-// Core encounter lifecycle and turn actions (draw, submit, flush, reroll)
+// Core encounter lifecycle and turn actions (draw, submit, reroll)
 
-import { makeStarterPouch } from './constants.js?v=1.4.0';
-import { state, elRack, showToast, shuffle } from './state.js?v=1.4.0';
-import { sfx } from './audio.js?v=1.4.0';
-import { fetchWordDefinition } from './dictionary.js?v=1.4.0';
-import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.4.0';
-import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.4.0';
-import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard } from './ui.js?v=1.4.0';
-import { saveRun, clearSave } from './save.js?v=1.4.0';
+import { makeStarterPouch } from './constants.js?v=1.5.0';
+import { state, elRack, showToast, shuffle } from './state.js?v=1.5.0';
+import { sfx } from './audio.js?v=1.5.0';
+import { fetchWordDefinition } from './dictionary.js?v=1.5.0';
+import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.5.0';
+import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.5.0';
+import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard, syncEndModalDefinition } from './ui.js?v=1.5.0';
+import { saveRun, clearSave } from './save.js?v=1.5.0';
 
 export function drawUpToSeven() {
   while (state.hand.length < 7) {
@@ -41,7 +41,7 @@ export function startEncounter(num, autoRoll = true) {
   state.discard = [];
   drawUpToSeven();
 
-  hideDefinitionCard();
+  // Keep last word definition visible across round start if one exists
   document.getElementById('modal-end').classList.remove('open');
   rebuildTrayDice();
   renderRack();
@@ -57,6 +57,8 @@ export function startNewRun(autoRoll = true) {
   state.pouch = makeStarterPouch();
   state.hand = [];
   state.discard = [];
+  state.lastDefinition = null;
+  hideDefinitionCard();
   startEncounter(1, autoRoll);
 }
 
@@ -88,7 +90,6 @@ export async function submitWord() {
 
   state.isScoring = true;
   state.mode = 'spell';
-  hideDefinitionCard();
   updateHUD();
 
   // Fetch definition in parallel with the scoring animation
@@ -140,19 +141,25 @@ export async function submitWord() {
   if (shatteredCount > 0) showToast(`Glass die shattered! (-${shatteredCount})`);
   else showToast(`+${calc.total} pts for ${calc.word}!`);
 
-  // Display definition of the word that was just made
+  // Always show definition in both tray card AND end-of-round modal if it opens
+  const fallbackDef = {
+    word: calc.word,
+    partOfSpeech: state.dictMode === 'uk' ? 'British Scrabble' : '',
+    definition: 'Looking up definition...'
+  };
+  showDefinitionCard(fallbackDef);
+  syncEndModalDefinition();
+
   defPromise.then(info => {
-    if (info) {
-      showDefinitionCard(info);
-    } else {
-      showDefinitionCard({
-        word: calc.word,
-        partOfSpeech: state.dictMode === 'uk' ? 'British Scrabble' : '',
-        definition: state.dictMode === 'uk'
-          ? 'Valid British Scrabble word (no online definition found).'
-          : 'No online definition found for this word.'
-      });
-    }
+    const finalInfo = info || {
+      word: calc.word,
+      partOfSpeech: state.dictMode === 'uk' ? 'British Scrabble' : '',
+      definition: state.dictMode === 'uk'
+        ? 'Valid British Scrabble word (no online definition found).'
+        : 'No online definition found for this word.'
+    };
+    showDefinitionCard(finalInfo);
+    syncEndModalDefinition();
   });
 
   state.hand = remaining;
@@ -182,33 +189,6 @@ export async function submitWord() {
   updateHUD();
   saveRun();
   setTimeout(() => triggerPhysicsRoll(false), 180);
-}
-
-export function flushDice() {
-  if (state.isRolling || state.isScoring || state.isChecking || state.turns <= 0) return;
-  sfx.playRattle();
-  const kept = [];
-  for (const d of state.hand) {
-    if (d.locked) kept.push(d);
-    else { d.inRack = false; state.discard.push(d); }
-  }
-  state.hand = kept;
-  state.rackIds = [];
-  state.turns--;
-  if (state.turns <= 0) {
-    clearSave();
-    openEndModal(false);
-    updateHUD();
-    return;
-  }
-  state.rerolls = 2;
-  drawUpToSeven();
-  rebuildTrayDice();
-  renderRack();
-  updateHUD();
-  saveRun();
-  showToast('Flushed unlocked dice (-1 Turn)');
-  setTimeout(() => triggerPhysicsRoll(false), 140);
 }
 
 export function rerollUnlocked() {

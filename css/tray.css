@@ -38,6 +38,39 @@
 .mode-banner.show { display: block; }
 .mode-banner.lock { background: #f59e0b; color: #1c1917; }
 
+.die-info-tip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: calc(100% - 16px);
+  background: rgba(9, 15, 17, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  border-radius: 12px;
+  padding: 6px 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+}
+.die-info-tip.show { display: flex; }
+.die-info-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+}
+.die-info-desc {
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
 .def-card {
   position: absolute;
   top: 8px;

@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.4.0';
-import { state, elTray } from './state.js?v=1.4.0';
-import { sfx } from './audio.js?v=1.4.0';
-import { renderRack } from './scoring.js?v=1.4.0';
-import { updateHUD } from './ui.js?v=1.4.0';
-import { saveRun } from './save.js?v=1.4.0';
+import { LETTER_PTS } from './constants.js?v=1.5.0';
+import { state, elTray } from './state.js?v=1.5.0';
+import { sfx } from './audio.js?v=1.5.0';
+import { renderRack } from './scoring.js?v=1.5.0';
+import { updateHUD, showDieInfoTip, hideDieInfoTip } from './ui.js?v=1.5.0';
+import { saveRun } from './save.js?v=1.5.0';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -18,7 +18,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.4.0';
+} from './materials3d.js?v=1.5.0';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -429,6 +429,7 @@ function bindPointerEvents(canvas) {
     try { canvas.releasePointerCapture(st.pointerId); } catch (_) {}
 
     if (st.active) {
+      hideDieInfoTip();
       // Drop die softly back onto the felt preserving its exact face & orientation
       st.p.body.position.y = DIE_HALF;
       resolveDropOverlap(st.p);
@@ -473,6 +474,7 @@ function bindPointerEvents(canvas) {
         // Cancel any subtle righting hop so dragging feels crisp and never rotates the die
         dragState.p.flipAnim = null;
         canvas.style.cursor = 'grabbing';
+        showDieInfoTip(dragState.p.die);
       }
       if (dragState.active) {
         const pt = getPlanePoint(e.clientX, e.clientY);
@@ -656,17 +658,31 @@ export function syncDieClasses() {
     const alive = !p.die.shattered;
     p.group.visible = alive;
     p.lockRing.visible = alive && !!p.die.locked;
-    p.rackRing.visible = alive && !!p.die.inRack && !p.die.locked;
+    p.rackRing.visible = alive && !!p.die.inRack;
     p.lockSprite.visible = alive && !!p.die.locked;
 
-    // Ghosted appearance for dice currently in use in the word rack
+    // Ghosted appearance for dice currently in use in the word rack.
+    // Must set needsUpdate = true whenever `transparent` toggles in Three.js!
     const isGlass = p.die.material === 'glass';
-    const dim = p.die.inRack;
-    p.bodyMat.transparent = isGlass || dim;
-    p.bodyMat.opacity = dim ? (isGlass ? 0.22 : 0.28) : (isGlass ? 0.78 : 1.0);
+    const dim = !!p.die.inRack;
+    const nextTrans = isGlass || dim;
+    const nextDepthWrite = !dim;
+
+    if (p.bodyMat.transparent !== nextTrans || p.bodyMat.depthWrite !== nextDepthWrite) {
+      p.bodyMat.transparent = nextTrans;
+      p.bodyMat.depthWrite = nextDepthWrite;
+      p.bodyMat.needsUpdate = true;
+    }
+    p.bodyMat.opacity = dim ? (isGlass ? 0.22 : 0.26) : (isGlass ? 0.78 : 1.0);
+    p.mesh.castShadow = !dim;
+
     p.faceMats.forEach(m => {
-      m.transparent = isGlass || dim;
-      m.opacity = dim ? 0.28 : (isGlass ? 0.92 : 1.0);
+      if (m.transparent !== nextTrans || m.depthWrite !== nextDepthWrite) {
+        m.transparent = nextTrans;
+        m.depthWrite = nextDepthWrite;
+        m.needsUpdate = true;
+      }
+      m.opacity = dim ? 0.30 : (isGlass ? 0.92 : 1.0);
     });
 
     // Keep locked dice stationary during rolls so tossed dice bounce off them
@@ -754,6 +770,7 @@ export function setDieFace(dieId, faceIdx) {
 export function startLiveShake() {
   initEngine();
   dragState = null;
+  hideDieInfoTip();
   const toShake = physicsList.filter(p => !p.die.shattered && !p.die.locked);
   const locked = physicsList.filter(p => !p.die.shattered && p.die.locked);
   if (toShake.length === 0) return false;
@@ -863,6 +880,7 @@ export function triggerPhysicsRoll(onlyUnlocked = true) {
   initEngine();
   liveShaking = false;
   dragState = null;
+  hideDieInfoTip();
 
   // Compute non-overlapping spawn positions above the tray so tossed dice never clip into each other
   const toRoll = physicsList.filter(p => !p.die.shattered && !(onlyUnlocked && p.die.locked));

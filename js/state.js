@@ -13,6 +13,7 @@ export const state = {
   hand: [],
   rackIds: [],
   playedWords: [],
+  lastDefinition: null, // { word, partOfSpeech, definition }
   isRolling: false,
   isScoring: false,
   isChecking: false

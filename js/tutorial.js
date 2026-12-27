@@ -1,6 +1,6 @@
 // Step-by-step interactive tutorial overlay with Skip button
 
-import { sfx } from './audio.js?v=1.4.0';
+import { sfx } from './audio.js?v=1.5.0';
 
 const STEPS = [
   {
@@ -11,22 +11,22 @@ const STEPS = [
   {
     emoji: '🔤',
     title: 'Build & Arrange a Word',
-    html: 'Tap dice in the tray to place them in your <strong>Word Rack</strong> (selected dice ghost out in the tray).<ul><li><strong>Drag dice</strong> around the tray anytime to view them better without re-rolling.</li><li>Tap a tile in the rack to immediately remove it <strong>and any later letters</strong>.</li><li>Longer words multiply your score faster!</li></ul>'
+    html: 'Tap dice in the tray to place them in your <strong>Word Rack</strong> (selected dice ghost out in the tray).<ul><li><strong>Drag dice</strong> around the tray to view them better without re-rolling — a pop-up shows what that die type does!</li><li>Tap a tile in the rack to immediately remove it <strong>and any later letters</strong>.</li><li>Longer words multiply your score faster!</li></ul>'
   },
   {
     emoji: '✨',
     title: 'Materials & Scoring',
-    html: 'Score = <strong>Points × Mult</strong>, evaluated left-to-right:<ul><li><strong>Wood:</strong> Classic die, letter points only.</li><li><strong>Ivory:</strong> +15 Points.</li><li><strong>Brass:</strong> +4 Mult.</li><li><strong>Glass:</strong> ×2 Mult (1-in-6 chance to shatter!).</li><li><strong>Magnet:</strong> +10 Points per adjacent die.</li></ul>'
+    html: 'Score = <strong>Points × Mult</strong>, evaluated left-to-right:<ul><li><strong>Wood:</strong> Classic die, letter points only.</li><li><strong>Ivory:</strong> +15 Points.</li><li><strong>Brass:</strong> +4 Mult.</li><li><strong>Glass:</strong> ×2 Mult (1-in-6 chance to shatter permanently!).</li></ul>'
   },
   {
     emoji: '🔒',
-    title: 'Reroll, Shake & Tools',
-    html: 'You get <strong>2 rerolls</strong> per turn:<ul><li>Tap <strong>ROLL</strong> or give your phone a <strong>firm shake</strong> to reroll unlocked dice.</li><li><strong>LOCK:</strong> Protect dice for a single reroll — locks automatically clear once rolling finishes.</li><li><strong>FLUSH:</strong> Discard unlocked dice &amp; redraw (−1 turn).</li></ul>'
+    title: 'Reroll & Lock',
+    html: 'You get <strong>2 rerolls</strong> per turn:<ul><li>Tap <strong>ROLL</strong> or give your phone a <strong>firm shake</strong> to reroll unlocked dice.</li><li><strong>LOCK:</strong> Protect dice for a single reroll — locks automatically clear once rolling finishes.</li><li>Tap your <strong>Bag</strong> at the top to see which dice remain for future draws.</li></ul>'
   },
   {
     emoji: '📖',
     title: 'British Scrabble Dictionary',
-    html: 'Words are checked against the <strong>British Scrabble Dictionary</strong> only when you hit <strong>Submit</strong>. After each valid word, its definition is shown above the tray!'
+    html: 'Words are checked against the <strong>British Scrabble Dictionary</strong> only when you hit <strong>Submit</strong>. After each valid word, its definition stays visible above the tray and on the round-end screen!'
   }
 ];
 

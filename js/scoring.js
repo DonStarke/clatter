@@ -1,8 +1,8 @@
 // Scoring calculation, submit-only word validation, and word rack rendering
 
-import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js?v=1.4.0';
-import { state, elRack } from './state.js?v=1.4.0';
-import { checkBritishScrabbleWord } from './dictionary.js?v=1.4.0';
+import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js?v=1.5.0';
+import { state, elRack } from './state.js?v=1.5.0';
+import { checkBritishScrabbleWord } from './dictionary.js?v=1.5.0';
 
 export function computeScorePreview(ids) {
   if (ids.length === 0) return { word: '', pts: 0, mult: 1, total: 0, steps: [] };
@@ -23,10 +23,6 @@ export function computeScorePreview(ids) {
     if (d.material === 'ivory') { pts += 15; tags.push('+15P'); }
     else if (d.material === 'brass') { mult += 4; tags.push('+4M'); }
     else if (d.material === 'glass') { mult *= 2; tags.push('×2M'); }
-    else if (d.material === 'magnet') {
-      const adj = (idx > 0 ? 1 : 0) + (idx < dice.length - 1 ? 1 : 0);
-      if (adj > 0) { pts += adj * 10; tags.push(`+${adj * 10}P`); }
-    }
     steps.push({ id: d.id, label: tags.join(' '), pts, mult });
   });
 

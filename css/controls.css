@@ -6,7 +6,7 @@
 }
 .tool-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 6px;
 }
 .tool-btn {
@@ -113,6 +113,14 @@
   gap: 8px;
   padding-right: 2px;
 }
+.pouch-group-hdr {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fcd34d;
+  margin-top: 4px;
+}
 .pouch-item {
   background: rgba(24, 34, 38, 0.92);
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -146,6 +154,23 @@
 }
 .end-emoji { font-size: 42px; line-height: 1; }
 .end-sub { font-size: 13px; color: #cbd5e1; margin: 0; }
+.end-def-box {
+  width: 100%;
+  background: rgba(9, 15, 17, 0.9);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+}
+.end-def-body {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
 .end-btn-primary {
   width: 100%;
   padding: 12px;

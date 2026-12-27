@@ -1,0 +1,8 @@
+Clatter v1.5.0 — Fixed Ghosting, Die Info Pop-Up, Persistent Definitions, Removed Flush & Magnet
+
+- Fixed ghosting for selected dice in 3D tray: set material.needsUpdate = true when toggling transparency in Three.js, disabled depthWrite and castShadow while a die is in the Word Rack so selected dice clearly ghost out on the felt.
+- Persistent word definitions: kept the definition card visible across round starts and added the last scored word's definition directly inside the Encounter Cleared / Out of Turns modal.
+- Removed FLUSH mechanic: removed the Flush button and flushDice() action so players only lock & reroll or roll as-is (tool row is now a clean full-width LOCK button).
+- Drag info pop-up: moving/dragging a die on the board now displays a floating pop-up above the tray explaining that die type's material effect and its top letter/point value.
+- Removed Magnet die material & clearer Dice Bag modal: replaced the confusing Magnet die (d6) with Wood (legacy saved magnet dice automatically migrate to Wood), leaving 4 clear materials (Wood, Ivory, Brass, Glass). Grouped the Dice Bag modal into In Tray, In Bag (Next Draw), In Discard, and Shattered with counts so players can easily track what remains.
+- Updated tutorial text, memory.md, APP_VERSION, and all cache-busting query strings to v1.5.0.
