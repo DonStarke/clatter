@@ -1,52 +1,47 @@
-// Core encounter lifecycle and turn actions (draw, submit, reroll)
+// Core 8-round lifecycle and turn actions (start, submit, full-board reroll)
 
-import { makeStarterPouch } from './constants.js?v=1.5.1';
-import { state, elRack, showToast, shuffle } from './state.js?v=1.5.1';
-import { sfx } from './audio.js?v=1.5.1';
-import { fetchWordDefinition } from './dictionary.js?v=1.5.1';
-import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.5.1';
-import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.5.1';
-import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard, syncEndModalDefinition } from './ui.js?v=1.5.1';
-import { saveRun, clearSave } from './save.js?v=1.5.1';
+import {
+  TOTAL_ROUNDS,
+  TURNS_PER_ROUND,
+  REROLLS_PER_TURN,
+  getRoundConfig,
+  makeTrayDice
+} from './constants.js?v=2.0.0';
+import { state, elRack, showToast } from './state.js?v=2.0.0';
+import { sfx } from './audio.js?v=2.0.0';
+import { fetchWordDefinition } from './dictionary.js?v=2.0.0';
+import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=2.0.0';
+import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=2.0.0';
+import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard, syncEndModalDefinition } from './ui.js?v=2.0.0';
+import { saveRun, clearSave } from './save.js?v=2.0.0';
 
-export function drawUpToSeven() {
-  while (state.hand.length < 7) {
-    if (state.pouch.length === 0) {
-      if (state.discard.length === 0) break;
-      state.pouch = shuffle(state.discard.splice(0));
-    }
-    const d = state.pouch.pop();
-    d.locked = false;
-    d.inRack = false;
-    state.hand.push(d);
-  }
-}
-
-export function startEncounter(num, autoRoll = true) {
-  state.encounter = num;
-  state.target = num === 1 ? 250 : Math.round(250 + (num - 1) * 190);
+export function startRound(num, autoRoll = true) {
+  const cfg = getRoundConfig(num);
+  state.round = cfg.round;
+  state.target = cfg.target;
+  state.requiredMarks = cfg.marked;
   state.score = 0;
-  state.turns = 4;
-  state.rerolls = 2;
-  state.mode = 'spell';
+  state.turns = TURNS_PER_ROUND;
+  state.rerolls = REROLLS_PER_TURN;
   state.playedWords = [];
   state.rackIds = [];
   state.isChecking = false;
 
-  // Return active & discarded dice to pouch for fresh encounter draw
-  state.pouch = shuffle(
-    state.pouch.concat(state.hand, state.discard).filter(d => !d.shattered)
-  );
-  state.hand = [];
-  state.discard = [];
-  drawUpToSeven();
+  if (!Array.isArray(state.dice) || state.dice.length !== 7) {
+    state.dice = makeTrayDice();
+  } else {
+    state.dice.forEach(d => {
+      d.inRack = false;
+      d.marked = false;
+    });
+  }
 
-  // Keep last word definition visible across round start if one exists
   document.getElementById('modal-end').classList.remove('open');
   rebuildTrayDice();
   renderRack();
   updateHUD();
   saveRun();
+
   if (autoRoll) {
     setTimeout(() => triggerPhysicsRoll(false), 120);
   }
@@ -54,12 +49,10 @@ export function startEncounter(num, autoRoll = true) {
 
 export function startNewRun(autoRoll = true) {
   clearSave();
-  state.pouch = makeStarterPouch();
-  state.hand = [];
-  state.discard = [];
+  state.dice = makeTrayDice();
   state.lastDefinition = null;
   hideDefinitionCard();
-  startEncounter(1, autoRoll);
+  startRound(1, autoRoll);
 }
 
 export async function submitWord() {
@@ -72,7 +65,7 @@ export async function submitWord() {
   updateRackHeader();
   updateHUD();
 
-  const check = await validateSubmittedWord(calc.word);
+  const check = await validateSubmittedWord(calc.word, state.rackIds);
   state.isChecking = false;
 
   if (!check.valid) {
@@ -89,7 +82,6 @@ export async function submitWord() {
   }
 
   state.isScoring = true;
-  state.mode = 'spell';
   updateHUD();
 
   // Fetch definition in parallel with the scoring animation
@@ -115,31 +107,18 @@ export async function submitWord() {
     if (tile) tile.classList.remove('pop');
   }
 
+  // Final full-tray total update if all 7 dice were used
+  if (calc.isFullTray) {
+    document.getElementById('math-pts').textContent = calc.pts;
+    document.getElementById('math-mult').textContent = calc.mult;
+    document.getElementById('math-tot').textContent = calc.total;
+  }
+
   state.score += calc.total;
   state.playedWords.push(calc.word);
   state.turns--;
 
-  // Handle used dice -> Discard (and Glass 1/6 shatter check)
-  const usedIds = new Set(state.rackIds);
-  let shatteredCount = 0;
-  const remaining = [];
-  for (const d of state.hand) {
-    if (usedIds.has(d.id)) {
-      d.inRack = false;
-      d.locked = false;
-      if (d.material === 'glass' && Math.random() < 1 / 6) {
-        d.shattered = true;
-        shatteredCount++;
-        sfx.playShatter();
-      } else {
-        state.discard.push(d);
-      }
-    } else {
-      remaining.push(d);
-    }
-  }
-  if (shatteredCount > 0) showToast(`Glass die shattered! (-${shatteredCount})`);
-  else showToast(`+${calc.total} pts for ${calc.word}!`);
+  showToast(`+${calc.total} pts for ${calc.word}!`);
 
   // Always show definition in both tray card AND end-of-round modal if it opens
   const fallbackDef = {
@@ -162,42 +141,48 @@ export async function submitWord() {
     syncEndModalDefinition();
   });
 
-  state.hand = remaining;
+  state.dice.forEach(d => {
+    d.inRack = false;
+    d.marked = false;
+  });
   state.rackIds = [];
   state.isScoring = false;
 
   // Check win / lose
   if (state.score >= state.target) {
     sfx.playVictory();
-    saveRun();
-    openEndModal(true);
+    const runComplete = state.round >= TOTAL_ROUNDS;
+    if (runComplete) {
+      clearSave();
+    } else {
+      saveRun();
+    }
+    openEndModal(true, runComplete);
     updateHUD();
     return;
   }
   if (state.turns <= 0) {
     clearSave();
-    openEndModal(false);
+    openEndModal(false, false);
     updateHUD();
     return;
   }
 
-  // Next turn: redraw up to 7, reset rerolls, roll fresh
-  state.rerolls = 2;
-  drawUpToSeven();
-  rebuildTrayDice();
+  // Next turn: reset full-board rerolls and roll all 7 dice fresh
+  state.rerolls = REROLLS_PER_TURN;
   renderRack();
   updateHUD();
   saveRun();
   setTimeout(() => triggerPhysicsRoll(false), 180);
 }
 
-export function rerollUnlocked() {
+export function rerollBoard() {
   if (state.isRolling || state.isScoring || state.isChecking || state.rerolls <= 0) {
     if (state.rerolls <= 0) showToast('No re-rolls left this turn');
     return;
   }
   state.rerolls--;
-  triggerPhysicsRoll(true);
+  triggerPhysicsRoll(false);
   updateHUD();
   saveRun();
 }

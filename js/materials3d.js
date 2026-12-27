@@ -1,4 +1,4 @@
-// Procedural PBR textures and materials for 3D wooden tray and beveled dice
+// Procedural PBR textures and materials for 3D wooden tray, uniform wooden dice, and gold mark badges
 
 import * as THREE from 'three';
 
@@ -7,7 +7,7 @@ let cachedFeltTex = null;
 let cachedFeltBump = null;
 let cachedWoodTex = null;
 let cachedWoodBump = null;
-let cachedLockTex = null;
+let cachedMarkTex = null;
 let cachedEnvMap = null;
 
 function makeCanvas(w, h) {
@@ -181,74 +181,7 @@ export function getWoodTextures() {
   return { map: cachedWoodTex, bumpMap: cachedWoodBump };
 }
 
-function drawMaterialBackdrop(ctx, size, material) {
-  if (material === 'ivory') {
-    const g = ctx.createLinearGradient(0, 0, size, size);
-    g.addColorStop(0, '#fffdf6');
-    g.addColorStop(0.55, '#f0e5cc');
-    g.addColorStop(1, '#d9c69e');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = 'rgba(170, 146, 98, 0.14)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 24; i++) {
-      ctx.beginPath();
-      const y = i * 24 + Math.random() * 8;
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(size * 0.35, y - 16, size * 0.65, y + 18, size, y - 6);
-      ctx.stroke();
-    }
-    return;
-  }
-
-  if (material === 'brass') {
-    const g = ctx.createLinearGradient(0, 0, size, size);
-    g.addColorStop(0, '#ffea9d');
-    g.addColorStop(0.5, '#d6992e');
-    g.addColorStop(1, '#8c5a10');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 180; i++) {
-      const y = Math.random() * size;
-      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,248,210,0.12)' : 'rgba(70,42,4,0.1)';
-      ctx.fillRect(0, y, size, 1 + Math.random() * 1.5);
-    }
-    return;
-  }
-
-  if (material === 'glass') {
-    const g = ctx.createLinearGradient(0, 0, size, size);
-    g.addColorStop(0, '#e6f9ff');
-    g.addColorStop(0.45, '#7de0f7');
-    g.addColorStop(1, '#1498c9');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    // Crisp specular diagonal streak
-    const s = ctx.createLinearGradient(0, 0, size * 0.75, size * 0.75);
-    s.addColorStop(0, 'rgba(255,255,255,0.45)');
-    s.addColorStop(0.4, 'rgba(255,255,255,0.08)');
-    s.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = s;
-    ctx.fillRect(0, 0, size, size);
-    return;
-  }
-
-  if (material === 'magnet') {
-    const g = ctx.createLinearGradient(0, 0, size, size);
-    g.addColorStop(0, '#4b5563');
-    g.addColorStop(0.5, '#1f2937');
-    g.addColorStop(1, '#111827');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 140; i++) {
-      const y = Math.random() * size;
-      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
-      ctx.fillRect(0, y, size, 1.5);
-    }
-    return;
-  }
-
-  // Default: rich warm carved wood
+function drawWoodBackdrop(ctx, size) {
   const g = ctx.createLinearGradient(0, 0, size, size);
   g.addColorStop(0, '#e3b57c');
   g.addColorStop(0.48, '#c28344');
@@ -262,81 +195,53 @@ function drawMaterialBackdrop(ctx, size, material) {
   }
 }
 
-export function getDieFaceTexture(material, letter, pts) {
-  const key = `${material}:${letter}:${pts}`;
+export function getDieFaceTexture(letter, pts) {
+  const key = `${letter}:${pts}`;
   if (faceTexCache.has(key)) return faceTexCache.get(key);
 
   const size = 512;
   const c = makeCanvas(size, size);
   const ctx = c.getContext('2d');
 
-  drawMaterialBackdrop(ctx, size, material);
+  drawWoodBackdrop(ctx, size);
 
   // Carved inner bevel frame
   const pad = 28;
   drawRoundedRect(ctx, pad, pad, size - pad * 2, size - pad * 2, 46);
-  if (material === 'magnet') {
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
-    ctx.lineWidth = 10;
-    ctx.stroke();
-    drawRoundedRect(ctx, pad + 8, pad + 8, size - (pad + 8) * 2, size - (pad + 8) * 2, 38);
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-  } else if (material === 'ivory') {
-    ctx.strokeStyle = 'rgba(184, 150, 64, 0.55)';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-  } else if (material === 'brass') {
-    ctx.strokeStyle = 'rgba(255, 245, 198, 0.65)';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-  } else if (material === 'glass') {
-    ctx.strokeStyle = 'rgba(240, 249, 255, 0.75)';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = 'rgba(72, 36, 12, 0.45)';
-    ctx.lineWidth = 10;
-    ctx.stroke();
-    drawRoundedRect(ctx, pad + 6, pad + 6, size - (pad + 6) * 2, size - (pad + 6) * 2, 40);
-    ctx.strokeStyle = 'rgba(255, 232, 190, 0.28)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-  }
+  ctx.strokeStyle = 'rgba(72, 36, 12, 0.45)';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  drawRoundedRect(ctx, pad + 6, pad + 6, size - (pad + 6) * 2, size - (pad + 6) * 2, 40);
+  ctx.strokeStyle = 'rgba(255, 232, 190, 0.28)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
 
-  // Color palette for letter + point value
-  const ink =
-    material === 'magnet' ? '#f8fafc' :
-    material === 'glass'  ? '#062c47' :
-    material === 'brass'  ? '#211202' :
-    material === 'ivory'  ? '#2b1e0f' :
-                            '#241105';
+  const ink = '#241105';
+  const highlight = 'rgba(255,244,214,0.42)';
 
-  const highlight =
-    material === 'magnet' ? 'rgba(0,0,0,0.65)' :
-    material === 'glass'  ? 'rgba(255,255,255,0.65)' :
-                            'rgba(255,244,214,0.42)';
+  // Main carved letter (scale cleanly for 'QU' digraph so it sits above the point value)
+  const isDigraph = String(letter).length > 1;
+  const fontSize = isDigraph ? 212 : 286;
+  const centerY = isDigraph ? size * 0.46 : size * 0.5;
 
-  // Main letter (carved engraving feel)
-  ctx.font = '900 286px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   ctx.fillStyle = highlight;
-  ctx.fillText(letter, size * 0.5, size * 0.5 + 8);
+  ctx.fillText(letter, size * 0.5, centerY + 8);
   ctx.fillStyle = ink;
-  ctx.fillText(letter, size * 0.5, size * 0.5);
+  ctx.fillText(letter, size * 0.5, centerY);
 
-  // Corner point value
+  // Corner Scrabble point value
   ctx.font = '900 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = highlight;
-  ctx.fillText(String(pts), size - 60, size - 56);
+  ctx.fillText(String(pts), size - 56, size - 52);
   ctx.fillStyle = ink;
   ctx.globalAlpha = 0.86;
-  ctx.fillText(String(pts), size - 60, size - 60);
+  ctx.fillText(String(pts), size - 56, size - 56);
   ctx.globalAlpha = 1;
 
   const tex = new THREE.CanvasTexture(c);
@@ -346,94 +251,59 @@ export function getDieFaceTexture(material, letter, pts) {
   return tex;
 }
 
-export function createDieBodyMaterial(material) {
-  switch (material) {
-    case 'ivory':
-      return new THREE.MeshPhysicalMaterial({
-        color: 0xf1e7ce,
-        roughness: 0.28,
-        metalness: 0.04,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.16,
-        envMapIntensity: 0.9
-      });
-    case 'brass':
-      return new THREE.MeshStandardMaterial({
-        color: 0xd99e32,
-        roughness: 0.26,
-        metalness: 0.86,
-        envMapIntensity: 1.25
-      });
-    case 'glass':
-      return new THREE.MeshPhysicalMaterial({
-        color: 0x67e8f9,
-        roughness: 0.09,
-        metalness: 0.04,
-        transparent: true,
-        opacity: 0.78,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        ior: 1.48,
-        reflectivity: 0.95,
-        envMapIntensity: 1.35
-      });
-    case 'magnet':
-      return new THREE.MeshStandardMaterial({
-        color: 0x26303d,
-        roughness: 0.34,
-        metalness: 0.72,
-        envMapIntensity: 1.15
-      });
-    default: // wood
-      return new THREE.MeshStandardMaterial({
-        color: 0xb5743a,
-        roughness: 0.62,
-        metalness: 0.03,
-        envMapIntensity: 0.55
-      });
-  }
-}
-
-export function createDieFaceMaterial(material, texture) {
-  const isGlass = material === 'glass';
-  const isBrass = material === 'brass';
-  const isMagnet = material === 'magnet';
+export function createDieBodyMaterial() {
   return new THREE.MeshStandardMaterial({
-    map: texture,
-    roughness: isGlass ? 0.14 : isBrass ? 0.28 : isMagnet ? 0.36 : material === 'ivory' ? 0.3 : 0.58,
-    metalness: isBrass ? 0.78 : isMagnet ? 0.45 : 0.04,
-    transparent: isGlass,
-    opacity: isGlass ? 0.92 : 1,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-    envMapIntensity: isBrass || isGlass ? 1.15 : 0.65
+    color: 0xb5743a,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    roughness: 0.62,
+    metalness: 0.03,
+    envMapIntensity: 0.55
   });
 }
 
-export function getLockBadgeTexture() {
-  if (cachedLockTex) return cachedLockTex;
+export function createDieFaceMaterial(texture) {
+  return new THREE.MeshStandardMaterial({
+    map: texture,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    roughness: 0.58,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    envMapIntensity: 0.65
+  });
+}
+
+export function getMarkBadgeTexture() {
+  if (cachedMarkTex) return cachedMarkTex;
   const size = 128;
   const c = makeCanvas(size, size);
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, size, size);
 
-  // Dark gold-rimmed badge circle
+  // Bright gold-rimmed star emblem for required marked dice
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, 54, 0, Math.PI * 2);
-  ctx.fillStyle = '#0f172a';
+  const g = ctx.createRadialGradient(size * 0.42, size * 0.36, 6, size / 2, size / 2, 54);
+  g.addColorStop(0, '#fef08a');
+  g.addColorStop(0.55, '#f59e0b');
+  g.addColorStop(1, '#b45309');
+  ctx.fillStyle = g;
   ctx.fill();
   ctx.lineWidth = 8;
-  ctx.strokeStyle = '#facc15';
+  ctx.strokeStyle = '#fffbeb';
   ctx.stroke();
 
-  // Crisp padlock icon
-  ctx.font = '700 62px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  // Crisp dark star icon
+  ctx.font = '900 72px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🔒', size / 2, size / 2 + 4);
+  ctx.fillStyle = '#291502';
+  ctx.fillText('★', size / 2, size / 2 + 4);
 
-  cachedLockTex = new THREE.CanvasTexture(c);
-  cachedLockTex.colorSpace = THREE.SRGBColorSpace;
-  return cachedLockTex;
+  cachedMarkTex = new THREE.CanvasTexture(c);
+  cachedMarkTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedMarkTex;
 }

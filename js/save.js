@@ -1,28 +1,32 @@
-// LocalStorage persistence for continuing an in-progress run
+// LocalStorage persistence for continuing an in-progress 8-round run
 
-import { state } from './state.js?v=1.5.1';
+import { TOTAL_ROUNDS, TURNS_PER_ROUND, REROLLS_PER_TURN, getRoundConfig, makeTrayDice } from './constants.js?v=2.0.0';
+import { state } from './state.js?v=2.0.0';
 
-const SAVE_KEY = 'clatter_save_v1';
+const SAVE_KEY = 'clatter_save_v2';
 
 export function saveRun() {
   try {
-    // Only persist active (non-lost) runs
+    // Do not persist lost runs or completed Round 8 runs
     if (state.turns <= 0 && state.score < state.target) {
       clearSave();
       return;
     }
+    if (state.round >= TOTAL_ROUNDS && state.score >= state.target) {
+      clearSave();
+      return;
+    }
     const payload = {
-      v: 2,
+      v: 3,
       ts: Date.now(),
-      encounter: state.encounter,
+      round: state.round,
       target: state.target,
+      requiredMarks: state.requiredMarks,
       score: state.score,
       turns: state.turns,
       rerolls: state.rerolls,
       dictMode: state.dictMode,
-      pouch: state.pouch,
-      discard: state.discard,
-      hand: state.hand,
+      dice: state.dice,
       playedWords: state.playedWords
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -34,8 +38,9 @@ export function loadSaveMeta() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.hand) || !Array.isArray(data.pouch)) return null;
+    if (!data || !Array.isArray(data.dice) || data.dice.length !== 7) return null;
     if (data.turns <= 0 && data.score < data.target) return null;
+    if (data.round >= TOTAL_ROUNDS && data.score >= data.target) return null;
     return data;
   } catch (_) {
     return null;
@@ -43,19 +48,25 @@ export function loadSaveMeta() {
 }
 
 export function applySaveData(data) {
-  state.encounter = data.encounter || 1;
-  state.target = data.target || 250;
+  const cfg = getRoundConfig(data.round || 1);
+  state.round = cfg.round;
+  state.target = typeof data.target === 'number' ? data.target : cfg.target;
+  state.requiredMarks = typeof data.requiredMarks === 'number' ? data.requiredMarks : cfg.marked;
   state.score = data.score || 0;
-  state.turns = typeof data.turns === 'number' ? data.turns : 4;
-  state.rerolls = typeof data.rerolls === 'number' ? data.rerolls : 2;
+  state.turns = typeof data.turns === 'number' ? data.turns : TURNS_PER_ROUND;
+  state.rerolls = typeof data.rerolls === 'number' ? data.rerolls : REROLLS_PER_TURN;
   state.dictMode = data.dictMode === 'free' ? 'free' : 'uk';
-  const sanitizeDie = (d) => d && d.material === 'magnet' ? { ...d, material: 'wood', name: d.name === 'Magnet Arc' ? 'Common IV' : d.name } : d;
-  state.pouch = Array.isArray(data.pouch) ? data.pouch.map(sanitizeDie) : [];
-  state.discard = Array.isArray(data.discard) ? data.discard.map(sanitizeDie) : [];
-  state.hand = Array.isArray(data.hand) ? data.hand.map(d => ({ ...sanitizeDie(d), inRack: false })) : [];
+  state.dice = Array.isArray(data.dice) && data.dice.length === 7
+    ? data.dice.map(d => ({
+        id: d.id,
+        faces: Array.isArray(d.faces) ? d.faces.slice() : ['A', 'E', 'I', 'O', 'U', 'E'],
+        topFace: typeof d.topFace === 'number' ? d.topFace : 0,
+        marked: !!d.marked,
+        inRack: false
+      }))
+    : makeTrayDice();
   state.playedWords = Array.isArray(data.playedWords) ? data.playedWords : [];
   state.rackIds = [];
-  state.mode = 'spell';
   state.isRolling = false;
   state.isScoring = false;
   state.isChecking = false;

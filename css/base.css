@@ -14,8 +14,6 @@
   --rose: #fb7185;
   --text: #f8fafc;
   --muted: #94a3b8;
-  --die-size: 56px;
-  --die-half: 28px;
 }
 
 * {
@@ -66,8 +64,8 @@ button {
   transform: translateY(2px) scale(0.97);
 }
 .btn:disabled {
-  opacity: 0.4;
-  filter: grayscale(0.5);
+  opacity: 0.42;
+  filter: grayscale(0.45);
   cursor: not-allowed;
 }
 
@@ -102,6 +100,7 @@ button {
   background: rgba(245, 158, 11, 0.18);
   border: 1px solid rgba(245, 158, 11, 0.45);
   color: #fcd34d;
+  white-space: nowrap;
 }
 .score-line {
   display: flex;
@@ -174,7 +173,7 @@ button {
   border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
-/* Progress + Status Bar */
+/* Progress + Marked Rule + Sensor Bar */
 .status-row {
   display: flex;
   align-items: center;
@@ -195,6 +194,33 @@ button {
   background: linear-gradient(90deg, #f59e0b, #10b981);
   transition: width 0.35s ease;
 }
+.mark-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 46, 0.92);
+  color: #cbd5e1;
+}
+.mark-pill.free {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(12, 74, 110, 0.45);
+  color: #7dd3fc;
+}
+.mark-pill.pending {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(120, 53, 15, 0.75);
+  color: #fde047;
+}
+.mark-pill.done {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: rgba(6, 78, 59, 0.8);
+  color: #6ee7b7;
+}
+
 .status-pill {
   font-size: 9px;
   font-weight: 800;
@@ -220,14 +246,4 @@ button {
   border-color: rgba(245, 158, 11, 0.6);
   background: rgba(120, 53, 15, 0.55);
   color: #fcd34d;
-}
-.pouch-pill {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 99px;
-  background: rgba(30, 41, 46, 0.95);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fcd34d;
-  white-space: nowrap;
 }

@@ -1,11 +1,11 @@
-// Mobile DeviceMotion 6-DOF shake-to-roll sensor
+// Mobile DeviceMotion 6-DOF shake-to-roll sensor (full-board shake)
 // Couples live accelerometer, gyroscope (rotationRate), and gravity tilt to 3D dice physics
 
-import { state, showToast } from './state.js?v=1.5.1';
-import { sfx } from './audio.js?v=1.5.1';
-import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=1.5.1';
-import { updateHUD } from './ui.js?v=1.5.1';
-import { saveRun } from './save.js?v=1.5.1';
+import { state, showToast } from './state.js?v=2.0.0';
+import { sfx } from './audio.js?v=2.0.0';
+import { startLiveShake, applyLiveShakeForce, endLiveShake } from './physics.js?v=2.0.0';
+import { updateHUD } from './ui.js?v=2.0.0';
+import { saveRun } from './save.js?v=2.0.0';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -39,6 +39,7 @@ export function getMotionEvents() {
 
 export function setSensorBadge(cls, text) {
   const el = document.getElementById('btn-sensor');
+  if (!el) return;
   el.className = `btn status-pill ${cls}`;
   el.textContent = text;
 }
@@ -105,7 +106,7 @@ export function handleMotion(e) {
       if (startHitTs && now - startHitTs > START_CONFIRM_WINDOW_MS) startHitTs = 0;
       return;
     }
-    if (state.isScoring || state.isRolling) return;
+    if (state.isScoring || state.isRolling || state.isChecking) return;
     // Confirm 2 strong readings within window so a brief bump/tilt never spends a reroll
     if (!startHitTs || now - startHitTs > START_CONFIRM_WINDOW_MS) {
       startHitTs = now;

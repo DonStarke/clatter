@@ -1,10 +1,10 @@
-// British Scrabble Dictionary (CSW24 via jsDelivr) + Definition lookup (dictionaryapi.dev)
+// British Scrabble Dictionary (CSW24 via jsDelivr), smart post-roll mark picker, and definition lookup
 
 const CSW24_URL = 'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/english/csw24.txt';
 const DEF_API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
 
 let wordSet = null;
-let shortWords = [];       // Words of length 2..7 (fast playable-word check)
+let shortWords = [];       // Words of length 2..8 (supports 7 dice + QU digraph)
 let shortWordMasks = null; // Uint32Array of 26-bit letter presence masks
 let loadPromise = null;
 let loadFailed = false;
@@ -36,7 +36,7 @@ export function initDictionary() {
         const w = lines[i].trim().toUpperCase();
         if (w.length < 2) continue;
         nextSet.add(w);
-        if (w.length <= 7) {
+        if (w.length <= 8) {
           let mask = 0;
           let validAlpha = true;
           for (let j = 0; j < w.length; j++) {
@@ -66,53 +66,189 @@ export function initDictionary() {
 }
 
 /**
- * Checks whether at least one valid unused British Scrabble word (length >= 2)
- * can be formed from the given array of uppercase letters.
- * Returns true if the dictionary is not yet loaded so the game never stalls or loops.
+ * Finds all valid unused CSW24 words that can be formed from the given die faces
+ * (supporting both single-letter faces and the 'QU' digraph face).
  */
-export function hasPlayableWord(letters, excludedWords = []) {
-  if (!wordSet || !shortWordMasks || shortWords.length === 0) return true;
-  if (!Array.isArray(letters) || letters.length < 2) return false;
+function findPlayableWordsForFaces(faces, excludedWords = []) {
+  if (!wordSet || !shortWordMasks || shortWords.length === 0) return null;
+  if (!Array.isArray(faces) || faces.length < 2) return [];
 
-  const handCounts = new Uint8Array(26);
+  const singleCounts = new Uint8Array(26);
+  let quCount = 0;
   let handMask = 0;
-  for (let i = 0; i < letters.length; i++) {
-    const ch = String(letters[i] || '').toUpperCase();
-    const code = ch.charCodeAt(0) - 65;
-    if (code >= 0 && code <= 25) {
-      handCounts[code]++;
-      handMask |= (1 << code);
+  let maxLen = 0;
+
+  for (let i = 0; i < faces.length; i++) {
+    const token = String(faces[i] || '').toUpperCase();
+    if (token === 'QU') {
+      quCount++;
+      handMask |= (1 << 16) | (1 << 20); // Q and U
+      maxLen += 2;
+    } else if (token.length === 1) {
+      const code = token.charCodeAt(0) - 65;
+      if (code >= 0 && code <= 25) {
+        singleCounts[code]++;
+        handMask |= (1 << code);
+        maxLen += 1;
+      }
     }
   }
 
-  const excluded = excludedWords && excludedWords.length ? new Set(excludedWords.map(w => w.toUpperCase())) : null;
-  const maxLen = letters.length;
-  const wordCounts = new Uint8Array(26);
+  const excluded = excludedWords && excludedWords.length
+    ? new Set(excludedWords.map(w => w.toUpperCase()))
+    : null;
+  const wc = new Uint8Array(26);
+  const touched = [];
+  const found = [];
 
   for (let i = 0; i < shortWords.length; i++) {
-    // Bitmask pre-filter skips ~99.8% of non-matching words in a single bitwise op
     if ((shortWordMasks[i] & ~handMask) !== 0) continue;
     const w = shortWords[i];
     if (w.length > maxLen) continue;
     if (excluded && excluded.has(w)) continue;
 
+    let usedQu = 0;
     let ok = true;
+    touched.length = 0;
+
     for (let j = 0; j < w.length; j++) {
-      const c = w.charCodeAt(j) - 65;
-      wordCounts[c]++;
-      if (wordCounts[c] > handCounts[c]) {
-        ok = false;
-        // Clear only touched entries
-        for (let k = 0; k <= j; k++) wordCounts[w.charCodeAt(k) - 65] = 0;
-        break;
+      const ch = w[j];
+      if (ch === 'Q') {
+        if (j + 1 >= w.length || w[j + 1] !== 'U') {
+          ok = false;
+          break;
+        }
+        usedQu++;
+        if (usedQu > quCount) {
+          ok = false;
+          break;
+        }
+        j++; // consume the U paired with Q
+      } else {
+        const c = ch.charCodeAt(0) - 65;
+        wc[c]++;
+        touched.push(c);
+        if (wc[c] > singleCounts[c]) {
+          ok = false;
+          break;
+        }
       }
     }
-    if (ok) {
-      for (let j = 0; j < w.length; j++) wordCounts[w.charCodeAt(j) - 65] = 0;
-      return true;
+    for (let k = 0; k < touched.length; k++) wc[touched[k]] = 0;
+    if (ok) found.push({ word: w, usedQu });
+  }
+
+  return found;
+}
+
+function wordUsesRequiredTokens(entry, reqTokens) {
+  let reqQu = 0;
+  const reqMap = Object.create(null);
+  for (let i = 0; i < reqTokens.length; i++) {
+    const t = reqTokens[i];
+    if (t === 'QU') reqQu++;
+    else reqMap[t] = (reqMap[t] || 0) + 1;
+  }
+  if (entry.usedQu < reqQu) return false;
+
+  const w = entry.word;
+  for (const ch in reqMap) {
+    let cnt = 0;
+    for (let i = 0; i < w.length; i++) {
+      if (w[i] === 'Q' && w[i + 1] === 'U') {
+        i++;
+        continue;
+      }
+      if (w[i] === ch) cnt++;
+    }
+    if (cnt < reqMap[ch]) return false;
+  }
+  return true;
+}
+
+function getIndexCombos(n, k) {
+  const res = [];
+  const cur = [];
+  function rec(start) {
+    if (cur.length === k) {
+      res.push(cur.slice());
+      return;
+    }
+    for (let i = start; i < n; i++) {
+      cur.push(i);
+      rec(i + 1);
+      cur.pop();
     }
   }
-  return false;
+  rec(0);
+  return res;
+}
+
+function pickRandomIndices(n, k) {
+  const pool = Array.from({ length: n }, (_, i) => i);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(k, n));
+}
+
+/**
+ * Smart post-roll mark picker.
+ * Given the 7 rolled die faces and how many dice must be marked (0..3),
+ * returns { playable: boolean, indices: number[], wordCount: number }.
+ *
+ * - Picks from combinations guaranteed to have healthy playable word options
+ *   (preferring >= 5 words of 4+ letters and >= 10 total words, gracefully stepping down).
+ * - If dictionary is unavailable or in free mode, returns random indices and playable: true.
+ */
+export function pickSmartMarkedIndices(faces, markCount, excludedWords = [], useDict = true) {
+  const n = Array.isArray(faces) ? faces.length : 0;
+  const k = Math.max(0, Math.min(markCount || 0, n));
+  if (n < 2) return { playable: false, indices: [], wordCount: 0 };
+
+  if (!useDict || !wordSet || !shortWordMasks || shortWords.length === 0) {
+    return { playable: true, indices: pickRandomIndices(n, k), wordCount: -1 };
+  }
+
+  const normalized = faces.map(f => String(f || '').toUpperCase());
+  const found = findPlayableWordsForFaces(normalized, excludedWords);
+  if (!found || found.length === 0) {
+    return { playable: false, indices: [], wordCount: 0 };
+  }
+
+  if (k === 0) {
+    return { playable: true, indices: [], wordCount: found.length };
+  }
+
+  const combos = getIndexCombos(n, k);
+  const scored = [];
+  for (let i = 0; i < combos.length; i++) {
+    const combo = combos[i];
+    const req = combo.map(idx => normalized[idx]);
+    let total = 0;
+    let len4 = 0;
+    for (let j = 0; j < found.length; j++) {
+      if (wordUsesRequiredTokens(found[j], req)) {
+        total++;
+        if (found[j].word.length >= 4) len4++;
+      }
+    }
+    if (total > 0) scored.push({ combo, total, len4 });
+  }
+
+  if (scored.length === 0) {
+    return { playable: false, indices: [], wordCount: 0 };
+  }
+
+  // Prefer combinations with rich human-friendly word choices
+  let pool = scored.filter(s => s.len4 >= 5 && s.total >= 10);
+  if (!pool.length) pool = scored.filter(s => s.len4 >= 2 && s.total >= 5);
+  if (!pool.length) pool = scored.filter(s => s.total >= 3);
+  if (!pool.length) pool = scored;
+
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  return { playable: true, indices: chosen.combo, wordCount: chosen.total };
 }
 
 /**
@@ -145,7 +281,6 @@ export async function checkBritishScrabbleWord(rawWord) {
     const ok = res.ok;
     apiValidityCache.set(word, ok);
     if (ok) {
-      // Cache definition opportunistically from the same response
       try {
         const data = await res.json();
         const parsed = parseDefinition(word, data);
@@ -154,7 +289,6 @@ export async function checkBritishScrabbleWord(rawWord) {
     }
     return { valid: ok, source: 'api' };
   } catch (_) {
-    // Graceful offline fallback so the game never stalls
     return { valid: true, source: 'offline' };
   }
 }

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>CLATTER — 3D Wooden Letter-Dice Roguelike</title>
-  <link rel="stylesheet" href="css/base.css?v=1.5.1" />
-  <link rel="stylesheet" href="css/rack.css?v=1.5.1" />
-  <link rel="stylesheet" href="css/tray.css?v=1.5.1" />
-  <link rel="stylesheet" href="css/controls.css?v=1.5.1" />
-  <link rel="stylesheet" href="css/overlay.css?v=1.5.1" />
+  <title>CLATTER — 3D Wooden Letter-Dice Word Game</title>
+  <link rel="stylesheet" href="css/base.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/rack.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/tray.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/controls.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/overlay.css?v=2.0.0" />
   <script type="importmap">
     {
       "imports": {
@@ -26,11 +26,11 @@
       <div>
         <div class="brand-row">
           <span class="brand">CLATTER</span>
-          <span id="enc-badge" class="badge">ENC 1</span>
+          <span id="round-badge" class="badge">RND 1 / 8</span>
         </div>
         <div class="score-line">
           <span id="score-now" class="score-now">0</span>
-          <span class="score-goal">/ <span id="score-goal">250</span></span>
+          <span class="score-goal">/ <span id="score-goal">180</span></span>
         </div>
       </div>
 
@@ -41,7 +41,7 @@
         </div>
         <div class="counter-box">
           <div class="counter-lbl">Rerolls</div>
-          <div id="rerolls-val" class="counter-val rerolls">2</div>
+          <div id="rerolls-val" class="counter-val rerolls">4</div>
         </div>
       </div>
 
@@ -51,13 +51,13 @@
       </div>
     </header>
 
-    <!-- PROGRESS + SENSOR + POUCH -->
+    <!-- PROGRESS + MARKED RULE + SENSOR -->
     <div class="status-row">
       <div class="progress-track">
         <div id="progress-fill" class="progress-fill"></div>
       </div>
+      <span id="mark-pill" class="mark-pill free">LONG WORDS</span>
       <button id="btn-sensor" class="btn status-pill" title="Motion Sensor Status">SHAKE: READY</button>
-      <button id="btn-pouch" class="btn pouch-pill">🎒 <span id="pouch-cnt">5</span> | 🗑 <span id="discard-cnt">0</span></button>
     </div>
 
     <!-- WORD RACK -->
@@ -90,11 +90,6 @@
 
     <!-- 3D FELT TRAY -->
     <main id="tray">
-      <div id="mode-banner" class="mode-banner"></div>
-      <div id="die-info-tip" class="die-info-tip" role="tooltip">
-        <div id="die-info-title" class="die-info-title"></div>
-        <div id="die-info-desc" class="die-info-desc"></div>
-      </div>
       <div id="def-card" class="def-card" role="status" aria-live="polite">
         <div class="def-head">
           <div class="def-word-row">
@@ -110,37 +105,17 @@
 
     <!-- CONTROLS FOOTER -->
     <footer class="footer">
-      <div class="tool-row">
-        <button id="btn-lock" class="btn tool-btn">🔒 LOCK</button>
-      </div>
       <div class="action-row">
-        <button id="btn-roll" class="btn roll-btn">🎲 <span id="roll-lbl">ROLL</span></button>
+        <button id="btn-roll" class="btn roll-btn">🎲 <span id="roll-lbl">ROLL ALL (4)</span></button>
         <button id="btn-submit" class="btn submit-btn" disabled>✨ <span id="submit-lbl">SUBMIT WORD</span></button>
       </div>
     </footer>
-
-    <!-- POUCH MODAL -->
-    <div id="modal-pouch" class="modal-backdrop">
-      <div class="modal-card">
-        <div class="modal-head">
-          <h3 class="modal-title">🎒 Your Dice Bag</h3>
-          <button id="btn-close-pouch" class="btn modal-close">✕</button>
-        </div>
-        <div style="font-size:10px;color:#cbd5e1;display:flex;flex-wrap:wrap;gap:4px;">
-          <span class="badge">🪵 Wood: Base Pts</span>
-          <span class="badge">🦷 Ivory: +15 Pts</span>
-          <span class="badge">🪙 Brass: +4 Mult</span>
-          <span class="badge">💎 Glass: ×2 Mult (1/6 break)</span>
-        </div>
-        <div id="pouch-scroll" class="pouch-scroll"></div>
-      </div>
-    </div>
 
     <!-- END MODAL -->
     <div id="modal-end" class="modal-backdrop">
       <div class="modal-card end-center">
         <div id="end-emoji" class="end-emoji">🏆</div>
-        <h3 id="end-title" class="modal-title" style="font-size:22px;">ENCOUNTER CLEARED!</h3>
+        <h3 id="end-title" class="modal-title" style="font-size:22px;">ROUND CLEARED!</h3>
         <p id="end-sub" class="end-sub"></p>
         <div id="end-def-box" class="end-def-box" style="display:none;">
           <div class="def-word-row">
@@ -149,8 +124,8 @@
           </div>
           <div id="end-def-body" class="end-def-body"></div>
         </div>
-        <button id="btn-next" class="btn end-btn-primary">NEXT ENCOUNTER →</button>
-        <button id="btn-new" class="btn end-btn-sec">NEW RUN (ENC 1)</button>
+        <button id="btn-next" class="btn end-btn-primary">NEXT ROUND →</button>
+        <button id="btn-new" class="btn end-btn-sec">NEW GAME (ROUND 1)</button>
       </div>
     </div>
   </div>
@@ -160,12 +135,12 @@
     <div class="splash-card">
       <div class="splash-dice-row" aria-hidden="true">
         <div class="splash-die mat-wood">C</div>
-        <div class="splash-die mat-ivory">L</div>
-        <div class="splash-die mat-brass">A</div>
+        <div class="splash-die mat-wood marked">L</div>
+        <div class="splash-die mat-wood">A</div>
         <div class="splash-die mat-wood">T</div>
       </div>
       <h1 class="splash-title">CLATTER</h1>
-      <p class="splash-sub">3D Wooden Letter-Dice Roguelike</p>
+      <p class="splash-sub">3D Wooden Letter-Dice Word Game</p>
       <div class="splash-actions">
         <button id="btn-splash-continue" class="btn splash-btn-continue" style="display:none;">
           <span>CONTINUE GAME</span>
@@ -173,7 +148,7 @@
         </button>
         <button id="btn-splash-new" class="btn splash-btn-new">NEW GAME</button>
       </div>
-      <div class="splash-foot">Tap or shake firmly to roll · <span id="splash-version" class="splash-version">v1.5.1</span></div>
+      <div class="splash-foot">Tap or shake firmly to roll · <span id="splash-version" class="splash-version">v2.0.0</span></div>
     </div>
   </div>
 
@@ -181,7 +156,7 @@
   <div id="tut-backdrop" class="tut-backdrop">
     <div class="tut-card">
       <div class="tut-top">
-        <span id="tut-step-lbl" class="tut-step-lbl">HOW TO PLAY • 1 / 5</span>
+        <span id="tut-step-lbl" class="tut-step-lbl">HOW TO PLAY • 1 / 4</span>
         <button id="tut-skip" class="btn tut-skip">SKIP ✕</button>
       </div>
       <div id="tut-emoji" class="tut-emoji">🎲</div>
@@ -195,6 +170,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=1.5.1"></script>
+  <script type="module" src="js/main.js?v=2.0.0"></script>
 </body>
 </html>

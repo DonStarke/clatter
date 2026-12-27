@@ -1,0 +1,14 @@
+v2.0.0 — Major Rules & Gameplay Rework
+
+- Removed all special dice materials (Ivory, Brass, Glass, Magnet), special multipliers, glass shatter mechanics, material drag tooltips, and per-die locking.
+- Removed the dice bag / pouch system and Pouch modal in favor of a fixed, balanced 7-die uniform wooden set covering all 26 letters.
+- Replaced Q with a QU digraph face (counts as 2 letters in word length and awards 10 Scrabble points).
+- Introduced an 8-round progression with escalating marked-dice constraints (4 turns per round):
+  - Rounds 1–2: Free long-word building (targets 180, 260).
+  - Rounds 3–4: 1 gold-highlighted marked die (★) must be included in every submitted word (targets 300, 360).
+  - Rounds 5–6: 2 marked dice (★) must be included (targets 400, 460).
+  - Rounds 7–8: 3 marked dice (★) must be included (targets 500, 560), with a full Run Victory celebration on clearing Round 8.
+- Added smart post-roll mark selection in js/dictionary.js (pickSmartMarkedIndices): after the 7 dice land, the game selects marked dice from combinations guaranteed to have healthy playable word choices in the British Scrabble Dictionary (CSW24), with free auto-reroll safety if a zero-combo roll ever occurs.
+- Replaced per-die Lock + 2 rerolls with 4 full-board rerolls per turn (via ROLL ALL button or shaking the phone).
+- Added unmistakable 3D golden glow, pulsing felt halo ring, and floating ★ badge for marked dice, plus live HUD mark-progress pill and submit-button requirement indicator.
+- Bumped localStorage save key to clatter_save_v2 and updated the splash screen and 4-step interactive tutorial.

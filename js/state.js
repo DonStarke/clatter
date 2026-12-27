@@ -1,16 +1,16 @@
 // Shared game state, DOM element references, and small utilities
 
+import { TURNS_PER_ROUND, REROLLS_PER_TURN } from './constants.js?v=2.0.0';
+
 export const state = {
-  encounter: 1,
-  target: 250,
+  round: 1,
+  target: 180,
+  requiredMarks: 0,
   score: 0,
-  turns: 4,
-  rerolls: 2,
-  mode: 'spell', // 'spell' | 'lock'
+  turns: TURNS_PER_ROUND,
+  rerolls: REROLLS_PER_TURN,
   dictMode: 'uk', // 'uk' (British Scrabble CSW24) | 'free'
-  pouch: [],
-  discard: [],
-  hand: [],
+  dice: [],       // Fixed 7 wooden dice on the tray
   rackIds: [],
   playedWords: [],
   lastDefinition: null, // { word, partOfSpeech, definition }
@@ -22,7 +22,6 @@ export const state = {
 export const elTray = document.getElementById('tray');
 export const elRack = document.getElementById('word-rack');
 export const elToast = document.getElementById('toast');
-export const elModeBanner = document.getElementById('mode-banner');
 
 let toastTimer = null;
 
@@ -31,12 +30,4 @@ export function showToast(msg, duration = 2000) {
   elToast.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => elToast.classList.remove('show'), duration);
-}
-
-export function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
 }

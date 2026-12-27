@@ -1,91 +1,45 @@
-# Clatter — Game Design Overview & Roadmap
-
-Modified from the original design conversation to reflect the current **v1.0.0** build accurately while preserving the full roguelike vision. Every feature is marked **`[Implemented]`** or **`[Planned]`** so future work never confuses live mechanics with roadmap goals.
+# Clatter — Game Design Overview (v2.0.0)
 
 ## Vision
 
-**CLATTER** is a portrait-mode, tactile 3D wooden word-building roguelike designed around phone motion sensors (Pixel 9 accelerometer/gyroscope), crisp linear haptics, and warm procedural wooden dice audio. You shake your phone like a leather dice cup, toss custom lettered dice onto a felt tray, and forge high-scoring words to beat escalating encounters.
+**CLATTER** is a portrait-mode, tactile 3D wooden letter-dice word game designed around phone motion sensors, crisp linear haptics, and warm procedural wooden dice audio. Shake your phone like a leather dice cup, toss 7 classic wooden letter dice onto an emerald felt tray, and craft high-scoring words across an 8-round escalation of marked-dice constraints.
 
 ---
 
 ## Core Loop & Rules
 
-- **Run Structure:**
-  - `[Implemented]` Endless escalating encounters (`ENC 1`: 250 target, `+190` per encounter), **4 turns** per encounter.
-  - `[Planned]` **8 Chapters**, each with 3 encounters: **Standard Trial → Elite Trial → Boss**.
-- **The Pouch & The Tray:**
-  - `[Implemented]` **12-die starter pouch** (3 vowel dice + 9 balanced dice across Wood, Ivory, Brass, Glass, Magnet). Draw up to **7 dice** per turn.
-  - `[Planned]` Tighter 7-die starter pouch option (2 Vowel, 3 Common Consonant, 2 High-Value Consonant) once **The Foundry** and **Smelting** are added.
-- **Rolling & Shake Controls:**
-  - `[Implemented]` Tap **ROLL** or give the phone a firm multi-peak shake (`DeviceMotionEvent`, tuned with 3 peaks in 700ms so lowering/tilting won't trigger rolls). Optional shake permission badge (`SHAKE: TAP / READY / BLOCKED`).
-  - `[Planned]` **Shake Velocity:** Gentle shake = low-bounce roll keeping heavy dice near their previous face; hard shake = max randomness & High-G Relic triggers.
-  - `[Planned]` **Pinball Nudge (1x per encounter):** Sharp tilt/flick nudges a die one face over; flicking too hard causes a **Tilt** knocking adjacent dice.
-- **Lock, Set, Flush & Re-roll:**
-  - `[Implemented]` **2 rerolls per turn** (unlocked dice only).
-  - `[Implemented]` **LOCK mode** to keep dice across rerolls/flushes.
-  - `[Implemented]` **SET mode** (`1` token per encounter) to rotate any die to a chosen face.
-  - `[Implemented]` **FLUSH** discards unlocked dice and redraws (costs 1 turn).
-  - `[Planned]` Tune to **1 Free Re-roll per turn** + Gold rewards for unused Turns and Re-rolls once the shop economy is live.
+- **8-Round Run Structure:**
+  - **4 turns** per round.
+  - **Rounds 1–2 (Long Words):** Targets `180` and `260` — build long, high-value words with no forced dice.
+  - **Rounds 3–4 (1 Marked Die):** Targets `300` and `360` — **1 gold-highlighted die (`★`)** must be included in every submitted word.
+  - **Rounds 5–6 (2 Marked Dice):** Targets `400` and `460` — **2 gold-highlighted dice (`★`)** must be included in every submitted word.
+  - **Rounds 7–8 (3 Marked Dice):** Targets `500` and `560` — **3 gold-highlighted dice (`★`)** must be included. Clearing Round 8 wins the run!
+- **Fixed 7-Die Wooden Set (No Bag, No Special Materials):**
+  - All 7 dice are uniform carved wood with standard Scrabble letter points (`A–T = 1`, `D/G = 2`, `B/C/M/P = 3`, `F/H/V/W/Y = 4`, `K = 5`, `J/X = 8`, `QU/Z = 10`).
+  - Covers all 26 letters across 42 faces, with **`QU`** replacing `Q` (counting as 2 letters in word length and 10 Scrabble points):
+    - `d1`: `A, E, I, O, U, E`
+    - `d2`: `A, E, I, O, U, Y`
+    - `d3`: `S, T, R, N, L, E`
+    - `d4`: `S, T, R, N, D, A`
+    - `d5`: `C, M, P, H, L, O`
+    - `d6`: `D, G, B, F, W, I`
+    - `d7`: `K, V, J, X, Z, QU`
+- **Smart Post-Roll Marking:**
+  - After all 7 dice settle on the felt, the game selects the required `1`, `2`, or `3` highlighted dice from combinations guaranteed to have rich playable word options in `CSW24` (tiered preference for ≥ 5 words of 4+ letters and ≥ 10 total words, stepping down gracefully, with a free auto-reroll fallback if zero combos exist).
+  - Marked dice glow warm gold in 3D with a pulsing felt halo ring and floating `★` badge.
+- **Full-Board Rolling & Shake Controls:**
+  - **4 full-board rerolls** per turn (tap **ROLL ALL** or shake your phone firmly).
+  - No per-die locking — every reroll tumbles all 7 dice fresh and assigns new smart marks upon landing.
+  - Drag dice gently around the felt tray to organize and inspect letters without spending a reroll.
 - **Word Building & Validation:**
-  - `[Implemented]` Tap dice in the tray to add to the Word Rack; tap a tile again to remove, or use `◀ ▶` to reorder.
-  - `[Implemented]` `DICT: FREE` (any 2+ unused letters) or `DICT: ONLINE` (`api.dictionaryapi.dev` with 2.5s offline fallback).
-  - `[Planned]` Swipe across tray faces to spell and flick upward to submit.
+  - Tap dice in the tray to add to the Word Rack; tap any tile in the rack to remove it and all later letters.
+  - Submit requires at least 2 letters and every currently marked `★` die.
+  - `DICT: UK` validates against the British Scrabble Dictionary (`CSW24` via jsDelivr, with online API fallback) only on submit, displaying definitions above the tray and on the round-end modal. `DICT: FREE` allows any 2+ letter word.
 - **Scoring Formula:**
-  `Word Score = (Base Length Pts + Letter Pts + Bonuses) × Mult`
-  - `[Implemented]` Scrabble-style `LETTER_PTS` (A/E/S/T = 1, J/X = 8, Q/Z = 10).
-  - `[Implemented]` `LEN_TABLE`: 2→(5, 1x), 3→(10, 1x), 4→(20, 2x), 5→(35, 3x), 6→(55, 4x), 7→(80, 6x); longer adds `+15 pts / +1 mult` per extra letter.
-  - `[Implemented]` **Full Tray Bonus (7 dice):** `+20 pts`, `+2 mult` *(original doc envisioned `×2` final multiplier — tunable)*.
+  `Word Score = (Base Length Pts + Letter Pts + Full Tray Bonus) × Mult`
+  - Standard Scrabble `LETTER_PTS` (with `QU = 10`).
+  - `LEN_TABLE`: 2→(5, 1×), 3→(10, 1×), 4→(20, 2×), 5→(35, 3×), 6→(55, 4×), 7→(80, 6×), 8→(95, 7×).
+  - **Full Tray Bonus (all 7 dice used):** `+20 pts`, `+2 mult`.
 - **Onboarding & Persistence:**
-  - `[Implemented]` Splash screen with version badge, auto-saved **Continue Game** (`localStorage`), and **New Game**.
-  - `[Implemented]` 5-step interactive **How to Play** tutorial on New Game with a **Skip** button.
-
----
-
-## Dice Materials
-
-| Material | Status | Feel & Sound | Scoring Effect |
-| --- | --- | --- | --- |
-| **Wood** | `[Implemented]` | Standard weight/bounce, warm hollow wood knock & felt thud | No special effect (letter pts only) |
-| **Ivory** | `[Implemented]` | Brighter ceramic/ivory click | `+15` Base Points |
-| **Brass** | `[Implemented]` | Deeper, heavier metallic knock | `+4` Mult *(vision doc: +2 Mult)* |
-| **Glass** | `[Implemented]` | Crisp high clink + shatter SFX | `×2` Mult, **1-in-6 chance to shatter** permanently after scoring *(vision doc: ×2 total score)* |
-| **Magnet** | `[Implemented]` | Double snappy clack | `+10` Base Points per adjacent die in the Word Rack *(vision doc: touching dice on tray)* |
-| **Loaded** | `[Planned]` | Off-center rattle | Pick one face; 50% chance to land face-up |
-
----
-
-## The Shop Phase: The Foundry `[Planned]`
-
-Between encounters, spend **Gold** (awarded for clears + unused Turns/Re-rolls) across four categories:
-
-### 1. Forge New Dice
-- **Digraph Die:** Faces feature two-letter combos (`TH`, `CH`, `SH`, `QU`, `ST`, `ING`) counting as 2 letters for Length Bonuses.
-- **Suffix Die:** Loaded with `S`, `S`, `ED`, `ER`, `LY`, `Y` to reliably extend base words.
-- **Wild Die:** Two blank wildcard faces (choose any letter) and four low-scoring vowels.
-
-### 2. Chisel & Enamel (Face Upgrades)
-- **Chisel:** Permanently carve a new letter or digraph over an unwanted face.
-- **Gild:** Paint a face gold; using it grants `+3 Gold`.
-- **Echo Etching:** Face counts twice in your word (e.g. `L` → `LL`, `E` → `EE`).
-- **Multiplier Inlay:** Adds `+2x Mult` whenever that specific face is scored.
-
-### 3. Temper Materials
-Change a die's material (Wood, Brass, Glass, Loaded, Magnet, Ivory) to alter both physics/audio and scoring.
-
-### 4. Relics (Max 5) & Smelting
-Passive rule-breakers that define a run:
-- **Heavy Hand:** High-G shake grants all dice `+4` Base Points, but doubles Glass shatter risk.
-- **Palindrome Mirror:** Palindromes score `×4`.
-- **Prefix Engine:** Words starting with `UN-`, `RE-`, or `PRE-` refund your Turn.
-- **Vowel Tax:** Every vowel grants `+2 Mult`, but costs `1 Gold`.
-- **Smelt:** Pay Gold to permanently destroy a die, thinning your Pouch so custom dice appear more often.
-
----
-
-## Boss Encounters `[Planned]`
-
-Every 3rd encounter introduces a Boss rule:
-- **The Censor:** Bans one random letter per turn; dice showing that letter are locked out.
-- **The Glass Floor:** Shake gently; shaking above a moderate G-force cracks the tray and drops one random die for that turn.
-- **The Minimalist:** Words longer than 4 letters score `0`, pushing high-value letters and Brass/Glass combos.
-- **The Rust:** After every roll, one unused die turns to **Lead** (0 points, cannot be re-rolled) for the rest of the encounter.
+  - Splash screen with version badge, auto-saved **Continue Game** (`localStorage` key `clatter_save_v2`), and **New Game**.
+  - 4-step interactive **How to Play** tutorial on New Game with a **Skip** button.

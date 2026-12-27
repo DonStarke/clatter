@@ -1,16 +1,15 @@
-// HUD updates, definition card, die info pop-up, and modal rendering (Pouch, End Encounter)
+// HUD updates, definition card, and End-of-Round / Run-Victory modal rendering
 
-import { LETTER_PTS, MAT_META } from './constants.js?v=1.5.1';
-import { state, elModeBanner } from './state.js?v=1.5.1';
+import { TOTAL_ROUNDS, getRoundConfig } from './constants.js?v=2.0.0';
+import { state } from './state.js?v=2.0.0';
 
 export function updateHUD() {
-  document.getElementById('enc-badge').textContent = `ENC ${state.encounter}`;
+  const badge = document.getElementById('round-badge');
+  if (badge) badge.textContent = `RND ${state.round} / ${TOTAL_ROUNDS}`;
   document.getElementById('score-now').textContent = state.score;
   document.getElementById('score-goal').textContent = state.target;
   document.getElementById('turns-val').textContent = state.turns;
   document.getElementById('rerolls-val').textContent = state.rerolls;
-  document.getElementById('pouch-cnt').textContent = state.pouch.length;
-  document.getElementById('discard-cnt').textContent = state.discard.length;
 
   const pct = Math.min(100, (state.score / state.target) * 100);
   document.getElementById('progress-fill').style.width = `${pct.toFixed(1)}%`;
@@ -18,32 +17,8 @@ export function updateHUD() {
   const played = document.getElementById('played-list');
   played.textContent = state.playedWords.length ? `Played: ${state.playedWords.join(', ')}` : 'Played: none';
 
-  document.getElementById('btn-lock').classList.toggle('active-lock', state.mode === 'lock');
   document.getElementById('btn-roll').disabled = state.isRolling || state.isScoring || state.isChecking || state.rerolls <= 0;
-  document.getElementById('roll-lbl').textContent = state.rerolls > 0 ? `ROLL (${state.rerolls})` : 'NO ROLLS';
-
-  if (state.mode === 'lock') {
-    elModeBanner.className = 'mode-banner show lock';
-    elModeBanner.textContent = 'LOCK MODE: Tap dice to lock/unlock';
-  } else {
-    elModeBanner.className = 'mode-banner';
-  }
-}
-
-export function showDieInfoTip(die) {
-  const tip = document.getElementById('die-info-tip');
-  if (!tip || !die) return;
-  const meta = MAT_META[die.material] || MAT_META.wood;
-  const letter = die.faces[die.topFace];
-  const pts = LETTER_PTS[letter] || 1;
-  document.getElementById('die-info-title').textContent = `${meta.icon} ${meta.label} Die · ${letter} (${pts} pt${pts === 1 ? '' : 's'})`;
-  document.getElementById('die-info-desc').textContent = meta.desc;
-  tip.classList.add('show');
-}
-
-export function hideDieInfoTip() {
-  const tip = document.getElementById('die-info-tip');
-  if (tip) tip.classList.remove('show');
+  document.getElementById('roll-lbl').textContent = state.rerolls > 0 ? `ROLL ALL (${state.rerolls})` : 'NO ROLLS';
 }
 
 export function showDefinitionCard(info) {
@@ -61,44 +36,6 @@ export function hideDefinitionCard() {
   if (card) card.classList.remove('show');
 }
 
-export function openPouchModal() {
-  const box = document.getElementById('pouch-scroll');
-  box.innerHTML = '';
-
-  const groups = [
-    { title: 'In Tray', items: state.hand.filter(d => !d.shattered) },
-    { title: 'In Bag (Next Draw)', items: state.pouch.filter(d => !d.shattered) },
-    { title: 'In Discard', items: state.discard.filter(d => !d.shattered) },
-    { title: 'Shattered', items: state.hand.concat(state.pouch, state.discard).filter(d => d.shattered) }
-  ];
-
-  groups.forEach(group => {
-    if (!group.items.length) return;
-    const hdr = document.createElement('div');
-    hdr.className = 'pouch-group-hdr';
-    hdr.textContent = `${group.title} (${group.items.length})`;
-    box.appendChild(hdr);
-
-    group.items.forEach(d => {
-      const meta = MAT_META[d.material] || MAT_META.wood;
-      const item = document.createElement('div');
-      item.className = 'pouch-item';
-      item.innerHTML = `
-        <div class="pouch-item-head">
-          <span>${meta.icon} ${d.name} (${meta.label})</span>
-          <span style="color:#94a3b8;">${meta.tag || 'Base'}</span>
-        </div>
-        <div class="pouch-faces">
-          ${d.faces.map(f => `<div class="pouch-face ${meta.css}">${f}</div>`).join('')}
-        </div>
-      `;
-      box.appendChild(item);
-    });
-  });
-
-  document.getElementById('modal-pouch').classList.add('open');
-}
-
 export function syncEndModalDefinition() {
   const wrap = document.getElementById('end-def-box');
   if (!wrap) return;
@@ -114,13 +51,38 @@ export function syncEndModalDefinition() {
   }
 }
 
-export function openEndModal(won) {
-  document.getElementById('end-emoji').textContent = won ? '🏆' : '💀';
-  document.getElementById('end-title').textContent = won ? 'ENCOUNTER CLEARED!' : 'OUT OF TURNS';
-  document.getElementById('end-sub').textContent = won
-    ? `Scored ${state.score} / ${state.target} with ${state.turns} turn(s) left.`
-    : `Reached ${state.score} / ${state.target}. Better luck next roll!`;
+export function openEndModal(won, runComplete = false) {
+  const emojiEl = document.getElementById('end-emoji');
+  const titleEl = document.getElementById('end-title');
+  const subEl = document.getElementById('end-sub');
+  const btnNext = document.getElementById('btn-next');
+  const btnNew = document.getElementById('btn-new');
+
+  if (won && runComplete) {
+    emojiEl.textContent = '👑';
+    titleEl.textContent = 'ALL 8 ROUNDS CLEARED!';
+    subEl.textContent = `Mastered Round 8 with ${state.score} / ${state.target} pts and ${state.turns} turn(s) to spare!`;
+    btnNext.style.display = 'none';
+    btnNew.textContent = 'PLAY AGAIN (ROUND 1)';
+  } else if (won) {
+    const nextCfg = getRoundConfig(state.round + 1);
+    emojiEl.textContent = '🏆';
+    titleEl.textContent = `ROUND ${state.round} CLEARED!`;
+    const nextHint = nextCfg.marked > 0
+      ? `Up next: Round ${nextCfg.round} — ${nextCfg.target} pts · ${nextCfg.marked} marked ★ ${nextCfg.marked === 1 ? 'die' : 'dice'}.`
+      : `Up next: Round ${nextCfg.round} — ${nextCfg.target} pts · build long words.`;
+    subEl.textContent = `Scored ${state.score} / ${state.target} with ${state.turns} turn(s) left. ${nextHint}`;
+    btnNext.style.display = 'block';
+    btnNext.textContent = `NEXT ROUND (${state.round + 1} / ${TOTAL_ROUNDS}) →`;
+    btnNew.textContent = 'NEW GAME (ROUND 1)';
+  } else {
+    emojiEl.textContent = '💀';
+    titleEl.textContent = 'OUT OF TURNS';
+    subEl.textContent = `Reached ${state.score} / ${state.target} in Round ${state.round}. Better luck next roll!`;
+    btnNext.style.display = 'none';
+    btnNew.textContent = 'TRY AGAIN (ROUND 1)';
+  }
+
   syncEndModalDefinition();
-  document.getElementById('btn-next').style.display = won ? 'block' : 'none';
   document.getElementById('modal-end').classList.add('open');
 }

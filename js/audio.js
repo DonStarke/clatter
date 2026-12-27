@@ -47,7 +47,6 @@ export class SoundFX {
   _woodKnock(startTime, gain = 0.22, pitch = 1.0, hard = true) {
     if (!this.ctx || !this.noiseBuf || !this.master) return;
 
-    // 1. Softened bandpass noise tap (warm contact transient)
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     const bp = this.ctx.createBiquadFilter();
@@ -65,7 +64,6 @@ export class SoundFX {
     src.start(startTime);
     src.stop(startTime + 0.048);
 
-    // 2. Deeper, comforting hardwood body resonance
     const o1 = this.ctx.createOscillator();
     const g1 = this.ctx.createGain();
     o1.type = 'triangle';
@@ -80,7 +78,6 @@ export class SoundFX {
     o1.start(startTime);
     o1.stop(startTime + 0.062);
 
-    // 3. Soft lower overtone for warmth
     const o2 = this.ctx.createOscillator();
     const g2 = this.ctx.createGain();
     o2.type = 'sine';
@@ -121,7 +118,7 @@ export class SoundFX {
   }
 
   // Satisfying wooden cup / hand rattle followed by scatter drop
-  playRattle(diceCount = 6) {
+  playRattle(diceCount = 7) {
     if (this.muted) return;
     this.unlock();
     if (!this.ctx) return;
@@ -130,7 +127,6 @@ export class SoundFX {
     let cursor = 0;
 
     for (let i = 0; i < hits; i++) {
-      // Cluster early hits tightly like a cupped shake, then loosen slightly
       const gap = i < hits * 0.65
         ? 0.022 + Math.random() * 0.028
         : 0.036 + Math.random() * 0.042;
@@ -171,77 +167,48 @@ export class SoundFX {
     const s = Math.max(0.25, Math.min(1, strength));
     const p = 0.88 + Math.random() * 0.44;
     this._woodKnock(t, 0.22 * s, p, true);
-    // Tiny second tap mimics dice tumbling off each other
     if (Math.random() < 0.55) {
       this._woodKnock(t + 0.018 + Math.random() * 0.012, 0.1 * s, p * 1.12, true);
     }
   }
 
-  playBounce(mat, strength = 0.6) {
+  // Wooden die bouncing on felt tray
+  playBounce(strength = 0.6) {
     if (this.muted) return;
     this.unlock();
     if (!this.ctx || !this.master) return;
     const t = this.ctx.currentTime;
-    // Gentle rate-limit so 7 dice landing at once sound rich rather than muddy
     if (t - this.lastBounceTs < 0.022) return;
     this.lastBounceTs = t;
 
     const s = Math.max(0.18, Math.min(1.0, strength));
     const pitch = 0.82 + Math.random() * 0.38;
-
-    // Felt tray thud underneath every die bounce
     this._feltThud(t, 0.2 * s, pitch);
-
-    if (mat === 'wood') {
-      this._woodKnock(t, 0.26 * s, pitch, false);
-    } else if (mat === 'ivory') {
-      this._woodKnock(t, 0.22 * s, pitch * 1.38, true);
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(1420 * pitch, t);
-      o.frequency.exponentialRampToValueAtTime(520 * pitch, t + 0.028);
-      g.gain.setValueAtTime(0.09 * s, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
-      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.035);
-    } else if (mat === 'brass') {
-      this._woodKnock(t, 0.2 * s, pitch * 0.78, false);
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(320 * pitch, t);
-      o.frequency.exponentialRampToValueAtTime(185 * pitch, t + 0.095);
-      g.gain.setValueAtTime(0.12 * s, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.115);
-    } else if (mat === 'glass') {
-      this._woodKnock(t, 0.14 * s, pitch * 1.6, true);
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(2400 + Math.random() * 480, t);
-      g.gain.setValueAtTime(0.09 * s, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.13);
-    } else {
-      // magnet double wooden snap
-      this._woodKnock(t, 0.2 * s, pitch * 0.9, true);
-      this._woodKnock(t + 0.022, 0.13 * s, pitch * 1.08, true);
-    }
+    this._woodKnock(t, 0.26 * s, pitch, false);
   }
 
-  playShatter() {
+  // Gentle golden bell ping when marked dice highlight after a roll settles
+  playMarkReveal(count = 1) {
     if (this.muted) return;
     this.unlock();
-    if (!this.ctx || !this.noiseBuf || !this.master) return;
-    const t = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 2600;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.32, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    src.connect(hp); hp.connect(g); g.connect(this.master);
-    src.start(t); src.stop(t + 0.3);
-    this.vibe([25, 20, 50]);
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const notes = [659.25, 783.99, 987.77];
+    const n = Math.max(1, Math.min(3, count));
+    for (let i = 0; i < n; i++) {
+      const t = now + i * 0.055;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(notes[i], t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(t);
+      o.stop(t + 0.24);
+    }
   }
 
   playChime(step) {

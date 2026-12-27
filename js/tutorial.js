@@ -1,32 +1,27 @@
 // Step-by-step interactive tutorial overlay with Skip button
 
-import { sfx } from './audio.js?v=1.5.1';
+import { sfx } from './audio.js?v=2.0.0';
 
 const STEPS = [
   {
     emoji: '🎲',
     title: 'Welcome to Clatter!',
-    html: 'Roll <strong>7 wooden letter dice</strong> each turn and spell words to beat the encounter score target before your <strong>4 turns</strong> run out.'
+    html: 'Beat <strong>8 escalating rounds</strong> using <strong>7 wooden letter dice</strong> with classic Scrabble letter scores (including a <strong>QU</strong> die!). You have <strong>4 turns</strong> per round to hit the score target.'
   },
   {
     emoji: '🔤',
-    title: 'Build & Arrange a Word',
-    html: 'Tap dice in the tray to place them in your <strong>Word Rack</strong> (selected dice ghost out in the tray).<ul><li><strong>Drag dice</strong> around the tray to view them better without re-rolling — a pop-up shows what that die type does!</li><li>Tap a tile in the rack to immediately remove it <strong>and any later letters</strong>.</li><li>Longer words multiply your score faster!</li></ul>'
+    title: 'Spell Long Words',
+    html: 'Tap dice in the tray to add them to your <strong>Word Rack</strong> (drag dice on the felt to arrange them without rerolling).<ul><li>Tap any tile in the rack to remove it <strong>and later letters</strong>.</li><li><strong>Longer words multiply faster</strong> — using all 7 dice earns a huge Full Tray Bonus!</li><li><strong>QU</strong> counts as 2 letters and 10 Scrabble points.</li></ul>'
   },
   {
-    emoji: '✨',
-    title: 'Materials & Scoring',
-    html: 'Score = <strong>Points × Mult</strong>, evaluated left-to-right:<ul><li><strong>Wood:</strong> Classic die, letter points only.</li><li><strong>Ivory:</strong> +15 Points.</li><li><strong>Brass:</strong> +4 Mult.</li><li><strong>Glass:</strong> ×2 Mult (1-in-6 chance to shatter permanently!).</li></ul>'
+    emoji: '★',
+    title: 'Marked Dice (Rounds 3–8)',
+    html: 'After Rounds 1–2, gold-highlighted <strong>★ dice</strong> appear after each roll and <strong>must be included</strong> in your submitted word:<ul><li><strong>Rounds 1–2:</strong> Free long words (no marks).</li><li><strong>Rounds 3–4:</strong> Use <strong>1 marked ★ die</strong>.</li><li><strong>Rounds 5–6:</strong> Use <strong>2 marked ★ dice</strong>.</li><li><strong>Rounds 7–8:</strong> Use <strong>3 marked ★ dice</strong>.</li></ul>'
   },
   {
-    emoji: '🔒',
-    title: 'Reroll & Lock',
-    html: 'You get <strong>2 rerolls</strong> per turn:<ul><li>Tap <strong>ROLL</strong> or give your phone a <strong>firm shake</strong> to reroll unlocked dice.</li><li><strong>LOCK:</strong> Protect dice for a single reroll — locks automatically clear once rolling finishes.</li><li>Tap your <strong>Bag</strong> at the top to see which dice remain for future draws.</li></ul>'
-  },
-  {
-    emoji: '📖',
-    title: 'British Scrabble Dictionary',
-    html: 'Words are checked against the <strong>British Scrabble Dictionary</strong> only when you hit <strong>Submit</strong>. After each valid word, its definition stays visible above the tray and on the round-end screen!'
+    emoji: '🔄',
+    title: 'Full-Board Rerolls & Dictionary',
+    html: 'You get <strong>4 full-board rerolls</strong> every turn:<ul><li>Tap <strong>ROLL ALL</strong> or give your phone a <strong>firm shake</strong> to reroll all 7 dice and get fresh marks.</li><li>Marks are smartly chosen after each roll so every board stays playable.</li><li>Words validate against the <strong>British Scrabble Dictionary</strong> on submit, with definitions shown above the tray.</li></ul>'
   }
 ];
 

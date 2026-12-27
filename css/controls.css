@@ -4,29 +4,6 @@
   flex-direction: column;
   gap: 6px;
 }
-.tool-row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-}
-.tool-btn {
-  padding: 9px 6px;
-  border-radius: 12px;
-  background: rgba(24, 34, 38, 0.96);
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  font-size: 12px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
-}
-.tool-btn.active-lock {
-  background: rgba(245, 158, 11, 0.25);
-  border-color: #f59e0b;
-  color: #fde047;
-}
 
 .action-row {
   display: grid;
@@ -39,14 +16,15 @@
   background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
   border: 1px solid rgba(254, 240, 138, 0.8);
   color: #1c1917;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   box-shadow: 0 4px 0 #92400e, 0 8px 18px rgba(0,0,0,0.45);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .submit-btn {
   padding: 13px 10px;
@@ -62,9 +40,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
-/* Modals */
+/* End-of-Round Modal */
 .modal-backdrop {
   position: absolute;
   inset: 0;
@@ -90,70 +69,18 @@
   flex-direction: column;
   gap: 10px;
 }
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .modal-title {
   margin: 0;
   font-size: 16px;
   font-weight: 900;
   color: #fcd34d;
 }
-.modal-close {
-  font-size: 18px;
-  color: var(--muted);
-  padding: 2px 8px;
-}
-.pouch-scroll {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-right: 2px;
-}
-.pouch-group-hdr {
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fcd34d;
-  margin-top: 4px;
-}
-.pouch-item {
-  background: rgba(24, 34, 38, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 12px;
-  padding: 8px 10px;
-}
-.pouch-item-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 800;
-  margin-bottom: 6px;
-}
-.pouch-faces {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-.pouch-face {
-  height: 28px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  font-size: 13px;
-}
 .end-center {
   text-align: center;
   align-items: center;
 }
 .end-emoji { font-size: 42px; line-height: 1; }
-.end-sub { font-size: 13px; color: #cbd5e1; margin: 0; }
+.end-sub { font-size: 13px; color: #cbd5e1; margin: 0; line-height: 1.45; }
 .end-def-box {
   width: 100%;
   background: rgba(9, 15, 17, 0.9);
