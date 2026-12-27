@@ -1,6 +1,6 @@
 // Step-by-step interactive tutorial overlay with Skip button
 
-import { sfx } from './audio.js?v=1.3.1';
+import { sfx } from './audio.js?v=1.4.0';
 
 const STEPS = [
   {
@@ -10,8 +10,8 @@ const STEPS = [
   },
   {
     emoji: '🔤',
-    title: 'Build a Word',
-    html: 'Tap dice in the tray to place them in your <strong>Word Rack</strong>.<ul><li>Tap a tile in the rack again to remove it.</li><li>Use <strong>◀ ▶</strong> to reorder letters for better combos.</li><li>Longer words multiply your score faster!</li></ul>'
+    title: 'Build & Arrange a Word',
+    html: 'Tap dice in the tray to place them in your <strong>Word Rack</strong> (selected dice ghost out in the tray).<ul><li><strong>Drag dice</strong> around the tray anytime to view them better without re-rolling.</li><li>Tap a tile in the rack to immediately remove it <strong>and any later letters</strong>.</li><li>Longer words multiply your score faster!</li></ul>'
   },
   {
     emoji: '✨',
@@ -21,12 +21,12 @@ const STEPS = [
   {
     emoji: '🔒',
     title: 'Reroll, Shake & Tools',
-    html: 'You get <strong>2 rerolls</strong> per turn and <strong>1 Set token</strong> per encounter:<ul><li>Tap <strong>ROLL</strong> or give your phone a <strong>firm shake</strong> to reroll unlocked dice.</li><li><strong>LOCK:</strong> Protect dice from rerolls or flushes.</li><li><strong>SET:</strong> Turn a die to any of its 6 faces.</li><li><strong>FLUSH:</strong> Discard unlocked dice &amp; redraw (−1 turn).</li></ul>'
+    html: 'You get <strong>2 rerolls</strong> per turn:<ul><li>Tap <strong>ROLL</strong> or give your phone a <strong>firm shake</strong> to reroll unlocked dice.</li><li><strong>LOCK:</strong> Protect dice for a single reroll — locks automatically clear once rolling finishes.</li><li><strong>FLUSH:</strong> Discard unlocked dice &amp; redraw (−1 turn).</li></ul>'
   },
   {
-    emoji: '🏆',
-    title: 'Ready to Roll?',
-    html: 'Use <strong>DICT</strong> at the top to switch between <strong>FREE</strong> mode (any 2+ letters) and <strong>ONLINE</strong> dictionary checks. Hit <strong>Start Playing</strong> to toss your first hand!'
+    emoji: '📖',
+    title: 'British Scrabble Dictionary',
+    html: 'Words are checked against the <strong>British Scrabble Dictionary</strong> only when you hit <strong>Submit</strong>. After each valid word, its definition is shown above the tray!'
   }
 ];
 

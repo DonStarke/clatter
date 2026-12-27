@@ -1,15 +1,16 @@
 // Event delegation, splash screen, tutorial wiring, and application entry point
 
-import { APP_VERSION } from './constants.js?v=1.3.1';
-import { state, elRack, showToast } from './state.js?v=1.3.1';
-import { sfx } from './audio.js?v=1.3.1';
-import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, setDieFace, handleTrayResize } from './physics.js?v=1.3.1';
-import { renderRack } from './scoring.js?v=1.3.1';
-import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js?v=1.3.1';
-import { updateHUD, openSetModal, openPouchModal, openEndModal } from './ui.js?v=1.3.1';
-import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js?v=1.3.1';
-import { saveRun, loadSaveMeta, applySaveData } from './save.js?v=1.3.1';
-import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js?v=1.3.1';
+import { APP_VERSION } from './constants.js?v=1.4.0';
+import { state, elRack, showToast } from './state.js?v=1.4.0';
+import { sfx } from './audio.js?v=1.4.0';
+import { initDictionary } from './dictionary.js?v=1.4.0';
+import { rebuildTrayDice, syncDieClasses, triggerPhysicsRoll, physicsStep, setDieClickHandler, handleTrayResize } from './physics.js?v=1.4.0';
+import { renderRack } from './scoring.js?v=1.4.0';
+import { startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked } from './game.js?v=1.4.0';
+import { updateHUD, openPouchModal, openEndModal, hideDefinitionCard } from './ui.js?v=1.4.0';
+import { initShakeSensor, handleMotion, setSensorBadge, getMotionEvents, setShakeGuard } from './shake.js?v=1.4.0';
+import { saveRun, loadSaveMeta, applySaveData } from './save.js?v=1.4.0';
+import { openTutorial, bindTutorialEvents, isTutorialOpen } from './tutorial.js?v=1.4.0';
 
 const elSplash = document.getElementById('splash-overlay');
 
@@ -19,14 +20,13 @@ function isSplashOpen() {
 
 function isAnyModalOpen() {
   return (
-    document.getElementById('modal-set').classList.contains('open') ||
     document.getElementById('modal-pouch').classList.contains('open') ||
     document.getElementById('modal-end').classList.contains('open')
   );
 }
 
 function syncDictButton() {
-  document.getElementById('btn-dict').textContent = state.dictMode === 'free' ? 'DICT: FREE' : 'DICT: ONLINE';
+  document.getElementById('btn-dict').textContent = state.dictMode === 'uk' ? 'DICT: UK' : 'DICT: FREE';
 }
 
 function setupSplash() {
@@ -82,13 +82,25 @@ function startNewGameWithTutorial() {
   });
 }
 
+// Helper: remove a die and all later dice from the Word Rack
+function removeFromRackAt(index) {
+  if (index < 0 || index >= state.rackIds.length) return;
+  const removed = state.rackIds.splice(index);
+  for (const rid of removed) {
+    const rd = state.hand.find(d => d.id === rid);
+    if (rd) rd.inRack = false;
+  }
+  syncDieClasses();
+  renderRack();
+}
+
 // Only allow shake-to-roll while actively looking at the tray
 setShakeGuard(() => !isSplashOpen() && !isTutorialOpen() && !isAnyModalOpen());
 
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
 
 setDieClickHandler((id) => {
-  if (state.isRolling || state.isScoring) return;
+  if (state.isRolling || state.isScoring || state.isChecking) return;
   const die = state.hand.find(d => d.id === id);
   if (!die || die.shattered) return;
   sfx.playClick();
@@ -99,68 +111,34 @@ setDieClickHandler((id) => {
     saveRun();
     return;
   }
-  if (state.mode === 'set' && state.setTokens > 0) {
-    openSetModal(id);
+
+  // Spell mode: if already in rack, immediately remove it and any later dice
+  if (die.inRack) {
+    removeFromRackAt(state.rackIds.indexOf(id));
     return;
   }
 
-  // Spell mode: toggle in/out of Word Rack
-  if (die.inRack) {
-    die.inRack = false;
-    state.rackIds = state.rackIds.filter(x => x !== id);
-    if (state.selectedRackId === id) state.selectedRackId = null;
-  } else {
-    die.inRack = true;
-    state.rackIds.push(id);
-    state.selectedRackId = id;
-  }
+  die.inRack = true;
+  state.rackIds.push(id);
   syncDieClasses();
   renderRack();
 });
 
+// Single tap on a tile in the Word Rack immediately removes it AND all later tiles
 elRack.addEventListener('click', (e) => {
+  if (state.isScoring || state.isChecking) return;
   const tile = e.target.closest('.rack-tile');
   if (!tile) return;
   sfx.playClick();
-  const id = tile.dataset.id;
-  if (state.selectedRackId === id) {
-    // Second tap removes from rack
-    const die = state.hand.find(d => d.id === id);
-    if (die) die.inRack = false;
-    state.rackIds = state.rackIds.filter(x => x !== id);
-    state.selectedRackId = null;
-    syncDieClasses();
-  } else {
-    state.selectedRackId = id;
-  }
-  renderRack();
-});
-
-document.getElementById('btn-move-l').addEventListener('click', () => {
-  if (!state.selectedRackId) return;
-  const i = state.rackIds.indexOf(state.selectedRackId);
-  if (i > 0) {
-    sfx.playClick();
-    [state.rackIds[i - 1], state.rackIds[i]] = [state.rackIds[i], state.rackIds[i - 1]];
-    renderRack();
-  }
-});
-
-document.getElementById('btn-move-r').addEventListener('click', () => {
-  if (!state.selectedRackId) return;
-  const i = state.rackIds.indexOf(state.selectedRackId);
-  if (i >= 0 && i < state.rackIds.length - 1) {
-    sfx.playClick();
-    [state.rackIds[i], state.rackIds[i + 1]] = [state.rackIds[i + 1], state.rackIds[i]];
-    renderRack();
-  }
+  const idx = state.rackIds.indexOf(tile.dataset.id);
+  if (idx !== -1) removeFromRackAt(idx);
 });
 
 document.getElementById('btn-clear').addEventListener('click', () => {
+  if (state.isScoring || state.isChecking) return;
   sfx.playClick();
   state.hand.forEach(d => { d.inRack = false; });
   state.rackIds = [];
-  state.selectedRackId = null;
   syncDieClasses();
   renderRack();
 });
@@ -171,23 +149,22 @@ document.getElementById('btn-lock').addEventListener('click', () => {
   updateHUD();
 });
 
-document.getElementById('btn-set').addEventListener('click', () => {
-  if (state.setTokens <= 0) return;
-  sfx.playClick();
-  state.mode = state.mode === 'set' ? 'spell' : 'set';
-  updateHUD();
-});
-
 document.getElementById('btn-flush').addEventListener('click', flushDice);
 document.getElementById('btn-roll').addEventListener('click', rerollUnlocked);
 document.getElementById('btn-submit').addEventListener('click', submitWord);
 
+document.getElementById('btn-close-def').addEventListener('click', () => {
+  sfx.playClick();
+  hideDefinitionCard();
+});
+
 document.getElementById('btn-dict').addEventListener('click', () => {
   sfx.playClick();
-  state.dictMode = state.dictMode === 'free' ? 'online' : 'free';
+  state.dictMode = state.dictMode === 'uk' ? 'free' : 'uk';
   syncDictButton();
   saveRun();
   renderRack();
+  showToast(state.dictMode === 'uk' ? 'British Scrabble Dictionary ON' : 'Free Word Mode ON');
 });
 
 document.getElementById('btn-mute').addEventListener('click', (e) => {
@@ -216,27 +193,6 @@ document.getElementById('btn-sensor').addEventListener('click', async () => {
 document.getElementById('btn-pouch').addEventListener('click', openPouchModal);
 document.getElementById('btn-close-pouch').addEventListener('click', () => document.getElementById('modal-pouch').classList.remove('open'));
 
-document.getElementById('set-grid').addEventListener('click', (e) => {
-  const b = e.target.closest('.set-choice');
-  if (!b || !state.setTargetId) return;
-  const faceIdx = Number(b.dataset.face);
-  setDieFace(state.setTargetId, faceIdx);
-  state.setTokens--;
-  state.mode = 'spell';
-  state.setTargetId = null;
-  document.getElementById('modal-set').classList.remove('open');
-  renderRack();
-  updateHUD();
-  saveRun();
-  showToast('Die face set!');
-});
-
-document.getElementById('btn-close-set').addEventListener('click', () => {
-  state.mode = 'spell';
-  document.getElementById('modal-set').classList.remove('open');
-  updateHUD();
-});
-
 document.getElementById('btn-next').addEventListener('click', () => startEncounter(state.encounter + 1));
 document.getElementById('btn-new').addEventListener('click', () => {
   document.getElementById('modal-end').classList.remove('open');
@@ -251,6 +207,8 @@ let booted = false;
 function boot() {
   if (booted) return;
   booted = true;
+  initDictionary(); // Preload British Scrabble dictionary immediately
+  syncDictButton();
   bindTutorialEvents();
   setupSplash();
   initShakeSensor();

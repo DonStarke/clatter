@@ -6,23 +6,17 @@ export const state = {
   score: 0,
   turns: 4,
   rerolls: 2,
-  setTokens: 1,
-  mode: 'spell', // 'spell' | 'lock' | 'set'
-  dictMode: 'free', // 'free' | 'online'
+  mode: 'spell', // 'spell' | 'lock'
+  dictMode: 'uk', // 'uk' (British Scrabble CSW24) | 'free'
   pouch: [],
   discard: [],
   hand: [],
   rackIds: [],
-  selectedRackId: null,
   playedWords: [],
   isRolling: false,
   isScoring: false,
-  wordValid: false,
-  wordStatus: 'idle',
-  setTargetId: null
+  isChecking: false
 };
-
-export const dictCache = new Map();
 
 export const elTray = document.getElementById('tray');
 export const elRack = document.getElementById('word-rack');
@@ -31,11 +25,11 @@ export const elModeBanner = document.getElementById('mode-banner');
 
 let toastTimer = null;
 
-export function showToast(msg) {
+export function showToast(msg, duration = 2000) {
   elToast.textContent = msg;
   elToast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => elToast.classList.remove('show'), 1800);
+  toastTimer = setTimeout(() => elToast.classList.remove('show'), duration);
 }
 
 export function shuffle(arr) {

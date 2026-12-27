@@ -1,7 +1,8 @@
-// Scoring calculation, dictionary validation, and word rack rendering
+// Scoring calculation, submit-only word validation, and word rack rendering
 
-import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js?v=1.3.1';
-import { state, dictCache, elRack, showToast } from './state.js?v=1.3.1';
+import { LETTER_PTS, LEN_TABLE, MAT_META } from './constants.js?v=1.4.0';
+import { state, elRack } from './state.js?v=1.4.0';
+import { checkBritishScrabbleWord } from './dictionary.js?v=1.4.0';
 
 export function computeScorePreview(ids) {
   if (ids.length === 0) return { word: '', pts: 0, mult: 1, total: 0, steps: [] };
@@ -37,44 +38,35 @@ export function computeScorePreview(ids) {
   return { word, pts, mult, total: pts * mult, steps };
 }
 
-export async function validateWord(word) {
+/**
+ * Validates a word ONLY when submitted by the player.
+ * Never reveals validity while the player is spelling in the rack.
+ */
+export async function validateSubmittedWord(word) {
   if (word.length < 2) {
-    state.wordValid = false;
-    state.wordStatus = 'short';
-    return;
+    return { valid: false, reason: 'Use at least 2 letters' };
   }
   if (state.playedWords.includes(word)) {
-    state.wordValid = false;
-    state.wordStatus = 'repeat';
-    return;
+    return { valid: false, reason: `"${word}" was already played` };
   }
   if (state.dictMode === 'free') {
-    state.wordValid = true;
-    state.wordStatus = 'valid';
-    return;
+    return { valid: true, source: 'free' };
   }
-  if (dictCache.has(word)) {
-    state.wordValid = dictCache.get(word);
-    state.wordStatus = state.wordValid ? 'valid' : 'invalid';
-    return;
+  const res = await checkBritishScrabbleWord(word);
+  if (!res.valid) {
+    return { valid: false, reason: `"${word}" is not in the British Scrabble dictionary` };
   }
-  state.wordStatus = 'checking';
-  updateRackHeader();
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
-    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.toLowerCase()}`, { signal: ctrl.signal });
-    clearTimeout(timer);
-    const ok = res.ok;
-    dictCache.set(word, ok);
-    state.wordValid = ok;
-    state.wordStatus = ok ? 'valid' : 'invalid';
-  } catch (_) {
-    // Graceful timeout fallback: accept word so game never stalls
-    state.wordValid = true;
-    state.wordStatus = 'valid';
-    showToast('Dict offline — accepted word');
-  }
+  return { valid: true, source: res.source };
+}
+
+export function shakeRackCard() {
+  const card = document.getElementById('rack-card');
+  if (!card) return;
+  card.classList.remove('shake');
+  // Force reflow so rapid retries retrigger animation
+  void card.offsetWidth;
+  card.classList.add('shake');
+  setTimeout(() => card.classList.remove('shake'), 380);
 }
 
 export function updateRackHeader() {
@@ -82,6 +74,7 @@ export function updateRackHeader() {
   const dot = document.getElementById('word-dot');
   const txt = document.getElementById('word-text');
   const btnSub = document.getElementById('btn-submit');
+  const subLbl = document.getElementById('submit-lbl');
 
   document.getElementById('math-pts').textContent = calc.pts;
   document.getElementById('math-mult').textContent = calc.mult;
@@ -91,41 +84,34 @@ export function updateRackHeader() {
     dot.className = 'word-dot';
     txt.textContent = 'TAP DICE TO SPELL';
     btnSub.disabled = true;
+    if (subLbl) subLbl.textContent = 'SUBMIT WORD';
     return;
   }
 
-  if (state.wordStatus === 'checking') {
+  if (state.isChecking) {
     dot.className = 'word-dot checking';
     txt.textContent = `${calc.word} ...`;
     btnSub.disabled = true;
-  } else if (state.wordStatus === 'repeat') {
-    dot.className = 'word-dot invalid';
-    txt.textContent = `${calc.word} (USED)`;
-    btnSub.disabled = true;
-  } else if (state.wordStatus === 'short') {
-    dot.className = 'word-dot';
-    txt.textContent = `${calc.word} (2+ LETTERS)`;
-    btnSub.disabled = true;
-  } else if (state.wordValid) {
-    dot.className = 'word-dot valid';
-    txt.textContent = calc.word + (calc.word.length === 7 ? ' ★' : '');
-    btnSub.disabled = state.isRolling || state.isScoring;
-  } else {
-    dot.className = 'word-dot invalid';
-    txt.textContent = `${calc.word} (INVALID)`;
-    btnSub.disabled = true;
+    if (subLbl) subLbl.textContent = 'CHECKING...';
+    return;
   }
+
+  // Keep dot neutral — never hint whether the word exists until submitted
+  dot.className = 'word-dot';
+  txt.textContent = calc.word.length < 2
+    ? `${calc.word} (2+ LETTERS)`
+    : calc.word + (calc.word.length === 7 ? ' ★' : '');
+  btnSub.disabled = calc.word.length < 2 || state.isRolling || state.isScoring;
+  if (subLbl) subLbl.textContent = 'SUBMIT WORD';
 }
 
-export async function renderRack() {
+export function renderRack() {
   elRack.innerHTML = '';
   if (state.rackIds.length === 0) {
     const span = document.createElement('span');
     span.className = 'rack-empty';
-    span.textContent = 'Tap dice to spell • Use ◀ ▶ to reorder';
+    span.textContent = 'Tap dice to spell · Tap a tile to remove it & later letters';
     elRack.appendChild(span);
-    state.wordValid = false;
-    state.wordStatus = 'idle';
     updateRackHeader();
     return;
   }
@@ -135,7 +121,7 @@ export async function renderRack() {
     if (!d) return;
     const meta = MAT_META[d.material] || MAT_META.wood;
     const tile = document.createElement('div');
-    tile.className = `rack-tile ${meta.css} ${state.selectedRackId === id ? 'selected' : ''}`;
+    tile.className = `rack-tile ${meta.css}`;
     tile.dataset.id = id;
     const letter = d.faces[d.topFace];
     tile.textContent = letter;
@@ -154,7 +140,5 @@ export async function renderRack() {
     elRack.appendChild(tile);
   });
 
-  const calc = computeScorePreview(state.rackIds);
-  await validateWord(calc.word);
   updateRackHeader();
 }

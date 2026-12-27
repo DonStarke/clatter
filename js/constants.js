@@ -1,6 +1,6 @@
 // Constants, version, material metadata, 3D face rotations, and starter pouch
 
-export const APP_VERSION = 'v1.3.1';
+export const APP_VERSION = 'v1.4.0';
 
 export const LETTER_PTS = {
   A:1, E:1, I:1, O:1, U:1, L:1, N:1, R:1, S:1, T:1,

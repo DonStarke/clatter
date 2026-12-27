@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.3.1';
-import { state, elTray } from './state.js?v=1.3.1';
-import { sfx } from './audio.js?v=1.3.1';
-import { renderRack } from './scoring.js?v=1.3.1';
-import { updateHUD } from './ui.js?v=1.3.1';
+import { LETTER_PTS } from './constants.js?v=1.4.0';
+import { state, elTray } from './state.js?v=1.4.0';
+import { sfx } from './audio.js?v=1.4.0';
+import { renderRack } from './scoring.js?v=1.4.0';
+import { updateHUD } from './ui.js?v=1.4.0';
+import { saveRun } from './save.js?v=1.4.0';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,7 +18,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.3.1';
+} from './materials3d.js?v=1.4.0';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -75,7 +76,9 @@ let lockSpriteMat = null;
 
 let raycaster = new THREE.Raycaster();
 let pointerNdc = new THREE.Vector2();
-let pointerDownPos = null;
+let dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DIE_HALF);
+let dragIntersect = new THREE.Vector3();
+let dragState = null; // { dieId, p, pointerId, startX, startY, offsetX, offsetZ, active }
 let dieClickHandler = null;
 let hoverDieId = null;
 
@@ -372,11 +375,16 @@ function initEngine() {
 }
 
 function bindPointerEvents(canvas) {
-  const getHitDieId = (clientX, clientY) => {
+  const updateNdc = (clientX, clientY) => {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+    if (!rect.width || !rect.height) return false;
     pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    return true;
+  };
+
+  const getHitDieId = (clientX, clientY) => {
+    if (!updateNdc(clientX, clientY)) return null;
     raycaster.setFromCamera(pointerNdc, camera);
     const hitTargets = physicsList
       .filter(p => !p.die.shattered && p.mesh)
@@ -386,29 +394,113 @@ function bindPointerEvents(canvas) {
     return hits[0].object.userData.dieId || null;
   };
 
+  const getPlanePoint = (clientX, clientY) => {
+    if (!updateNdc(clientX, clientY)) return null;
+    raycaster.setFromCamera(pointerNdc, camera);
+    return raycaster.ray.intersectPlane(dragPlane, dragIntersect) ? dragIntersect : null;
+  };
+
+  const resolveDropOverlap = (moved) => {
+    const clampX = trayW * 0.5 - DIE_SIZE * 0.58;
+    const clampZ = trayD * 0.5 - DIE_SIZE * 0.58;
+    const minSep = DIE_SIZE * 1.08;
+    const others = physicsList.filter(o => o !== moved && !o.die.shattered);
+
+    for (let pass = 0; pass < 4; pass++) {
+      for (const other of others) {
+        const dx = moved.body.position.x - other.body.position.x;
+        const dz = moved.body.position.z - other.body.position.z;
+        const d = Math.hypot(dx, dz) || 0.001;
+        if (d < minSep) {
+          const push = minSep - d;
+          const nx = dx / d;
+          const nz = dz / d;
+          moved.body.position.x = THREE.MathUtils.clamp(moved.body.position.x + nx * push, -clampX, clampX);
+          moved.body.position.z = THREE.MathUtils.clamp(moved.body.position.z + nz * push, -clampZ, clampZ);
+        }
+      }
+    }
+  };
+
+  const finishDrag = (e, cancelled = false) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const st = dragState;
+    dragState = null;
+    try { canvas.releasePointerCapture(st.pointerId); } catch (_) {}
+
+    if (st.active) {
+      // Drop die softly back onto the felt preserving its exact face & orientation
+      st.p.body.position.y = DIE_HALF;
+      resolveDropOverlap(st.p);
+      st.p.body.velocity.set(0, 0, 0);
+      st.p.body.angularVelocity.set(0, 0, 0);
+      st.p.body.sleep();
+      syncVisualToBody(st.p);
+      canvas.style.cursor = 'grab';
+      return;
+    }
+
+    if (!cancelled && dieClickHandler && !state.isRolling && !state.isScoring && !state.isChecking) {
+      dieClickHandler(st.dieId);
+    }
+  };
+
   canvas.addEventListener('pointerdown', (e) => {
-    pointerDownPos = { x: e.clientX, y: e.clientY };
+    if (state.isRolling || state.isScoring || state.isChecking) return;
+    const hitId = getHitDieId(e.clientX, e.clientY);
+    if (!hitId) return;
+    const p = physicsList.find(x => x.die.id === hitId && !x.die.shattered);
+    if (!p) return;
+    const pt = getPlanePoint(e.clientX, e.clientY);
+    dragState = {
+      dieId: hitId,
+      p,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: pt ? p.body.position.x - pt.x : 0,
+      offsetZ: pt ? p.body.position.z - pt.z : 0,
+      active: false
+    };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (dragState && e.pointerId === dragState.pointerId) {
+      const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+      if (!dragState.active && dist > 8) {
+        dragState.active = true;
+        // Cancel any subtle righting hop so dragging feels crisp and never rotates the die
+        dragState.p.flipAnim = null;
+        canvas.style.cursor = 'grabbing';
+      }
+      if (dragState.active) {
+        const pt = getPlanePoint(e.clientX, e.clientY);
+        if (pt) {
+          const clampX = trayW * 0.5 - DIE_SIZE * 0.56;
+          const clampZ = trayD * 0.5 - DIE_SIZE * 0.56;
+          const nx = THREE.MathUtils.clamp(pt.x + dragState.offsetX, -clampX, clampX);
+          const nz = THREE.MathUtils.clamp(pt.z + dragState.offsetZ, -clampZ, clampZ);
+          dragState.p.body.position.set(nx, DIE_HALF + 0.14, nz);
+          dragState.p.body.velocity.set(0, 0, 0);
+          dragState.p.body.angularVelocity.set(0, 0, 0);
+          dragState.p.body.sleep();
+          syncVisualToBody(dragState.p);
+        }
+      }
+      return;
+    }
+
     if (e.pointerType !== 'mouse') return;
     const hit = getHitDieId(e.clientX, e.clientY);
     if (hit !== hoverDieId) {
       hoverDieId = hit;
-      canvas.style.cursor = hit && !state.isRolling && !state.isScoring ? 'pointer' : 'default';
+      canvas.style.cursor = hit && !state.isRolling && !state.isScoring ? 'grab' : 'default';
     }
   });
 
-  canvas.addEventListener('pointerup', (e) => {
-    if (!pointerDownPos) return;
-    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    pointerDownPos = null;
-    if (dist > 14) return;
-    const hitId = getHitDieId(e.clientX, e.clientY);
-    if (hitId && dieClickHandler) {
-      dieClickHandler(hitId);
-    }
-  });
+  canvas.addEventListener('pointerup', (e) => finishDrag(e, false));
+  canvas.addEventListener('pointercancel', (e) => finishDrag(e, true));
 }
 
 function getSlotPositions(count) {
@@ -567,14 +659,14 @@ export function syncDieClasses() {
     p.rackRing.visible = alive && !!p.die.inRack && !p.die.locked;
     p.lockSprite.visible = alive && !!p.die.locked;
 
-    // Gentle dimming for dice placed on the word rack
+    // Ghosted appearance for dice currently in use in the word rack
     const isGlass = p.die.material === 'glass';
     const dim = p.die.inRack;
     p.bodyMat.transparent = isGlass || dim;
-    p.bodyMat.opacity = dim ? (isGlass ? 0.36 : 0.48) : (isGlass ? 0.78 : 1.0);
+    p.bodyMat.opacity = dim ? (isGlass ? 0.22 : 0.28) : (isGlass ? 0.78 : 1.0);
     p.faceMats.forEach(m => {
       m.transparent = isGlass || dim;
-      m.opacity = dim ? 0.48 : (isGlass ? 0.92 : 1.0);
+      m.opacity = dim ? 0.28 : (isGlass ? 0.92 : 1.0);
     });
 
     // Keep locked dice stationary during rolls so tossed dice bounce off them
@@ -661,6 +753,7 @@ export function setDieFace(dieId, faceIdx) {
 
 export function startLiveShake() {
   initEngine();
+  dragState = null;
   const toShake = physicsList.filter(p => !p.die.shattered && !p.die.locked);
   const locked = physicsList.filter(p => !p.die.shattered && p.die.locked);
   if (toShake.length === 0) return false;
@@ -691,7 +784,6 @@ export function startLiveShake() {
   });
 
   state.rackIds = [];
-  state.selectedRackId = null;
   syncDieClasses();
   renderRack();
   updateHUD();
@@ -770,6 +862,7 @@ export function endLiveShake() {
 export function triggerPhysicsRoll(onlyUnlocked = true) {
   initEngine();
   liveShaking = false;
+  dragState = null;
 
   // Compute non-overlapping spawn positions above the tray so tossed dice never clip into each other
   const toRoll = physicsList.filter(p => !p.die.shattered && !(onlyUnlocked && p.die.locked));
@@ -841,7 +934,6 @@ export function triggerPhysicsRoll(onlyUnlocked = true) {
 
   sfx.playRattle(toRoll.length);
   state.rackIds = [];
-  state.selectedRackId = null;
   syncDieClasses();
   renderRack();
   updateHUD();
@@ -1016,6 +1108,7 @@ export function physicsStep(ts) {
         tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
         const { faceIdx } = detectTopFaceFromQuat(tmpQuat);
         p.die.topFace = faceIdx;
+        p.die.locked = false; // Clear locks automatically once rolling finishes
         p.settled = true;
 
         // Guarantee perfectly flat on floor preserving current yaw (before the ~1s upright spin)
@@ -1035,6 +1128,7 @@ export function physicsStep(ts) {
       syncDieClasses();
       renderRack();
       updateHUD();
+      saveRun();
     }
   }
 

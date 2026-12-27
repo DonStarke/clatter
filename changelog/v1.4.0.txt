@@ -1,0 +1,9 @@
+Clatter v1.4.0 — Drag-and-Drop Dice, British Scrabble Dictionary, Definitions & Streamlined Controls
+
+- Drag-and-drop dice arranging: players can now drag dice around the 3D tray on the felt plane to view them better without rotating or re-rolling them. Taps (<= 8px) still select or lock.
+- British Scrabble dictionary enabled by default: added js/dictionary.js loading Collins Scrabble Words 2024 (CSW24) via jsDelivr on boot (with automatic fallback to api.dictionaryapi.dev). Default mode is now DICT: UK.
+- Submit-only validation: the rack no longer hints whether a word exists or is valid while spelling. Validity and duplicate checks run strictly on Submit Word; invalid submissions shake the rack and show a toast without consuming a turn.
+- Word definitions on submit: after a valid word is scored, its definition is fetched from api.dictionaryapi.dev and shown in a dismissible definition card at the top of the tray.
+- Ghosted in-use dice & single-tap cascading removal: dice selected for the word rack are now strongly ghosted in the tray (opacity 0.28 / glass 0.22). A single tap on any rack tile (or ghosted tray die) immediately removes it and all later letters from the word. Removed unused ◀ ▶ reorder buttons.
+- Removed SET option & auto-unlock after roll: removed the SET button, modal, setTokens, and set mode so players use dice as rolled, lock & reroll, or reroll. Locks now clear automatically once rolling finishes.
+- Updated tutorial text and bumped APP_VERSION and all cache-busting query strings to v1.4.0.

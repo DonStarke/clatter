@@ -1,12 +1,13 @@
 // Core encounter lifecycle and turn actions (draw, submit, flush, reroll)
 
-import { makeStarterPouch } from './constants.js?v=1.3.1';
-import { state, elRack, showToast, shuffle } from './state.js?v=1.3.1';
-import { sfx } from './audio.js?v=1.3.1';
-import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.3.1';
-import { computeScorePreview, renderRack } from './scoring.js?v=1.3.1';
-import { updateHUD, openEndModal } from './ui.js?v=1.3.1';
-import { saveRun, clearSave } from './save.js?v=1.3.1';
+import { makeStarterPouch } from './constants.js?v=1.4.0';
+import { state, elRack, showToast, shuffle } from './state.js?v=1.4.0';
+import { sfx } from './audio.js?v=1.4.0';
+import { fetchWordDefinition } from './dictionary.js?v=1.4.0';
+import { rebuildTrayDice, triggerPhysicsRoll } from './physics.js?v=1.4.0';
+import { computeScorePreview, renderRack, validateSubmittedWord, updateRackHeader, shakeRackCard } from './scoring.js?v=1.4.0';
+import { updateHUD, openEndModal, showDefinitionCard, hideDefinitionCard } from './ui.js?v=1.4.0';
+import { saveRun, clearSave } from './save.js?v=1.4.0';
 
 export function drawUpToSeven() {
   while (state.hand.length < 7) {
@@ -27,11 +28,10 @@ export function startEncounter(num, autoRoll = true) {
   state.score = 0;
   state.turns = 4;
   state.rerolls = 2;
-  state.setTokens = 1;
   state.mode = 'spell';
   state.playedWords = [];
   state.rackIds = [];
-  state.selectedRackId = null;
+  state.isChecking = false;
 
   // Return active & discarded dice to pouch for fresh encounter draw
   state.pouch = shuffle(
@@ -41,6 +41,7 @@ export function startEncounter(num, autoRoll = true) {
   state.discard = [];
   drawUpToSeven();
 
+  hideDefinitionCard();
   document.getElementById('modal-end').classList.remove('open');
   rebuildTrayDice();
   renderRack();
@@ -60,13 +61,38 @@ export function startNewRun(autoRoll = true) {
 }
 
 export async function submitWord() {
-  if (!state.wordValid || state.isScoring || state.isRolling) return;
+  if (state.isScoring || state.isRolling || state.isChecking) return;
   const calc = computeScorePreview(state.rackIds);
   if (!calc.word) return;
 
+  // Validate word strictly on submit (never while spelling)
+  state.isChecking = true;
+  updateRackHeader();
+  updateHUD();
+
+  const check = await validateSubmittedWord(calc.word);
+  state.isChecking = false;
+
+  if (!check.valid) {
+    sfx.playClack(0.6);
+    shakeRackCard();
+    showToast(check.reason || 'Invalid word', 2400);
+    updateRackHeader();
+    updateHUD();
+    return;
+  }
+
+  if (check.source === 'offline') {
+    showToast('Dict offline — accepted word');
+  }
+
   state.isScoring = true;
   state.mode = 'spell';
+  hideDefinitionCard();
   updateHUD();
+
+  // Fetch definition in parallel with the scoring animation
+  const defPromise = fetchWordDefinition(calc.word);
 
   // Punchy left-to-right animation
   const tiles = Array.from(elRack.querySelectorAll('.rack-tile'));
@@ -114,9 +140,23 @@ export async function submitWord() {
   if (shatteredCount > 0) showToast(`Glass die shattered! (-${shatteredCount})`);
   else showToast(`+${calc.total} pts for ${calc.word}!`);
 
+  // Display definition of the word that was just made
+  defPromise.then(info => {
+    if (info) {
+      showDefinitionCard(info);
+    } else {
+      showDefinitionCard({
+        word: calc.word,
+        partOfSpeech: state.dictMode === 'uk' ? 'British Scrabble' : '',
+        definition: state.dictMode === 'uk'
+          ? 'Valid British Scrabble word (no online definition found).'
+          : 'No online definition found for this word.'
+      });
+    }
+  });
+
   state.hand = remaining;
   state.rackIds = [];
-  state.selectedRackId = null;
   state.isScoring = false;
 
   // Check win / lose
@@ -145,7 +185,7 @@ export async function submitWord() {
 }
 
 export function flushDice() {
-  if (state.isRolling || state.isScoring || state.turns <= 0) return;
+  if (state.isRolling || state.isScoring || state.isChecking || state.turns <= 0) return;
   sfx.playRattle();
   const kept = [];
   for (const d of state.hand) {
@@ -154,7 +194,6 @@ export function flushDice() {
   }
   state.hand = kept;
   state.rackIds = [];
-  state.selectedRackId = null;
   state.turns--;
   if (state.turns <= 0) {
     clearSave();
@@ -173,7 +212,7 @@ export function flushDice() {
 }
 
 export function rerollUnlocked() {
-  if (state.isRolling || state.isScoring || state.rerolls <= 0) {
+  if (state.isRolling || state.isScoring || state.isChecking || state.rerolls <= 0) {
     if (state.rerolls <= 0) showToast('No re-rolls left this turn');
     return;
   }

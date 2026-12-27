@@ -21,13 +21,14 @@ Compact reference for understanding the game, navigating the codebase, and keepi
 - You start each run with a **12-die pouch** (3 vowel dice + 9 balanced dice across 5 materials).
 - Each encounter draws up to **7 dice** into the 3D felt tray and rolls them with bouncy physics.
 - **Goal:** Reach the encounter score target (`ENC 1`: 250, scaling by `+190` per encounter) within **4 turns**.
-- **Per turn:** You have **2 rerolls** (unlocked dice only) and **1 Set token** per encounter.
-  - Tap dice in the tray to spell words in the Word Rack (use `◀ ▶` or re-tap to reorder/remove).
-  - **LOCK mode:** Tap dice to keep them from rerolling or flushing.
-  - **SET mode:** Spend a Set token to rotate a chosen die to any of its 6 faces.
+- **Per turn:** You have **2 rerolls** (unlocked dice only). There is no Set option.
+  - Drag dice around the tray to inspect/arrange them without re-rolling.
+  - Tap dice in the tray to spell words in the Word Rack (selected dice ghost out in the tray).
+  - Tap a tile in the rack to immediately remove it **and any later letters**.
+  - **LOCK mode:** Tap dice to keep them from rerolling or flushing. Locks clear automatically once rolling finishes.
   - **FLUSH:** Discard unlocked dice and redraw (costs 1 turn).
-  - **SUBMIT WORD:** Scores left-to-right with chime + pop animation, discards used dice, checks Glass shatter, and draws/rolls the next turn.
-- **Dictionary mode:** `DICT: FREE` (accepts any 2+ unused letters) or `DICT: ONLINE` (checks `api.dictionaryapi.dev` with a 2.5s timeout fallback that accepts the word offline).
+  - **SUBMIT WORD:** Validates only on submit. Valid words score left-to-right with chime + pop animation, display a dismissible definition card above the tray, discard used dice, check Glass shatter, and draw/roll the next turn.
+- **Dictionary mode:** Defaults to `DICT: UK` (British Scrabble Dictionary / CSW24 loaded from jsDelivr via `js/dictionary.js`, with fallback to `api.dictionaryapi.dev`). Can toggle to `DICT: FREE`. Definitions are fetched from `api.dictionaryapi.dev`.
 - **Shake-to-Roll:** Uses `DeviceMotionEvent` on mobile (iOS permission prompt via status badge). Tuned to require **3 firm peaks** (`> 17.5 m/s²`) within 700ms so lowering/tilting the phone won't accidentally roll; paused while splash, tutorial, or modals are open.
 - **Splash & Persistence:** Auto-saves active runs to `localStorage` (`clatter_save_v1`) so the splash screen offers `CONTINUE GAME` alongside `NEW GAME`. Starting a new game launches a 5-step tutorial with a `SKIP` button.
 
@@ -63,7 +64,8 @@ Clatter/
     ├── audio.js        # Procedural wooden dice SoundFX (cup rattle, felt thud, wood clacks) + compressor
     ├── materials3d.js  # Procedural PBR textures/materials, studio env map, engraved 512x512 die faces
     ├── physics.js      # Three.js WebGL tray & beveled dice + cannon-es rigid-body physics, raycasting
-    ├── scoring.js      # computeScorePreview, validateWord, updateRackHeader, renderRack
+    ├── dictionary.js   # British Scrabble Dictionary (CSW24 CDN) + definition fetcher (dictionaryapi.dev)
+    ├── scoring.js      # computeScorePreview, validateSubmittedWord, updateRackHeader, renderRack
     ├── game.js         # drawUpToSeven, startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked
     ├── ui.js           # updateHUD, openSetModal, openPouchModal, openEndModal
     ├── shake.js        # Multi-peak DeviceMotion shake-to-roll sensor + active-play guard

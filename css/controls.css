@@ -6,7 +6,7 @@
 }
 .tool-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
 .tool-btn {
@@ -26,11 +26,6 @@
   background: rgba(245, 158, 11, 0.25);
   border-color: #f59e0b;
   color: #fde047;
-}
-.tool-btn.active-set {
-  background: rgba(168, 85, 247, 0.28);
-  border-color: #c084fc;
-  color: #f3e8ff;
 }
 
 .action-row {
@@ -110,22 +105,6 @@
   font-size: 18px;
   color: var(--muted);
   padding: 2px 8px;
-}
-.set-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.set-choice {
-  height: 58px;
-  border-radius: 12px;
-  font-size: 22px;
-  font-weight: 900;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
 }
 .pouch-scroll {
   overflow-y: auto;

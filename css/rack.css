@@ -9,6 +9,17 @@
   gap: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
 }
+.rack-card.shake {
+  animation: rackShake 0.34s ease;
+  border-color: rgba(244, 63, 94, 0.7);
+}
+@keyframes rackShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  88% { transform: translateX(3px); }
+}
 .rack-top {
   display: flex;
   align-items: center;
