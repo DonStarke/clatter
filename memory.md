@@ -1,0 +1,77 @@
+# Clatter — Project Memory
+
+Compact reference for understanding the game, navigating the codebase, and keeping token usage low. **Read this file first before making changes, then open only the specific module(s) you need.**
+
+## Mandatory Deployment Rule
+
+> After making any change to the game, always upload and update the live site on GitHub Pages (`https://github.com/DonStarke/clatter`, branch `main`, root `/`) so the latest version is immediately playable at **https://donstarke.github.io/clatter/** on a phone or any other device. Do not leave edits sitting only on the local machine.
+
+## What the Game Is
+
+**Clatter** (v3) is a portrait-first, mobile-friendly **3D letter-dice roguelike** built with vanilla HTML, CSS 3D transforms, ES modules, and procedural Web Audio (no build step, no external dependencies).
+
+### Core Loop
+- You start each run with a **12-die pouch** (3 vowel dice + 9 balanced dice across 5 materials).
+- Each encounter draws up to **7 dice** into the 3D felt tray and rolls them with bouncy physics.
+- **Goal:** Reach the encounter score target (`ENC 1`: 250, scaling by `+190` per encounter) within **4 turns**.
+- **Per turn:** You have **2 rerolls** (unlocked dice only) and **1 Set token** per encounter.
+  - Tap dice in the tray to spell words in the Word Rack (use `◀ ▶` or re-tap to reorder/remove).
+  - **LOCK mode:** Tap dice to keep them from rerolling or flushing.
+  - **SET mode:** Spend a Set token to rotate a chosen die to any of its 6 faces.
+  - **FLUSH:** Discard unlocked dice and redraw (costs 1 turn).
+  - **SUBMIT WORD:** Scores left-to-right with chime + pop animation, discards used dice, checks Glass shatter, and draws/rolls the next turn.
+- **Dictionary mode:** `DICT: FREE` (accepts any 2+ unused letters) or `DICT: ONLINE` (checks `api.dictionaryapi.dev` with a 2.5s timeout fallback that accepts the word offline).
+- **Shake-to-Roll:** Uses `DeviceMotionEvent` on mobile (with iOS permission prompt via the status badge).
+
+### Scoring Formula
+`total = pts * mult`
+- Length base (`LEN_TABLE`): 2→(5,1), 3→(10,1), 4→(20,2), 5→(35,3), 6→(55,4), 7→(80,6), longer adds `+15 pts / +1 mult` per extra letter.
+- Each die adds its letter value (`LETTER_PTS`, Scrabble-style).
+- **Full tray bonus (7 dice):** `+20 pts`, `+2 mult`.
+- **Materials:**
+  - **Wood:** Standard.
+  - **Ivory:** `+15` pts.
+  - **Brass:** `+4` mult.
+  - **Glass:** `×2` mult, with a **1/6 chance to shatter** permanently when scored.
+  - **Magnet:** `+10` pts per adjacent die in the word rack.
+
+## File Map (Read Only What You Need)
+
+```text
+Clatter/
+├── index.html          # Portrait shell, HUD, word rack, 3D tray, footer, modals; loads CSS + js/main.js
+├── memory.md           # This file
+├── css/
+│   ├── base.css        # Theme variables, resets, #app shell, button states, HUD, status pills
+│   ├── rack.css        # Word rack card, tiles, callout animation, 5 .mat-* material styles
+│   ├── tray.css        # 3D felt tray, mode banner, toast, die slot/shadow/ring/lock, cube faces
+│   └── controls.css    # Footer tool/action buttons and modals (Set, Pouch, End)
+└── js/
+    ├── constants.js    # LETTER_PTS, LEN_TABLE, MAT_META, FACE_ROT, makeStarterPouch()
+    ├── state.js        # Shared mutable state, dictCache, cached DOM refs, showToast, shuffle
+    ├── audio.js        # SoundFX class (Web Audio synth + haptics) and sfx singleton
+    ├── physics.js      # 3D die DOM builder, tray bounds, rebuild/apply/sync, roll & RAF physics loop
+    ├── scoring.js      # computeScorePreview, validateWord, updateRackHeader, renderRack
+    ├── game.js         # drawUpToSeven, startEncounter, startNewRun, submitWord, flushDice, rerollUnlocked
+    ├── ui.js           # updateHUD, openSetModal, openPouchModal, openEndModal
+    ├── shake.js        # DeviceMotion shake-to-roll sensor and badge status
+    └── main.js         # Event delegation, resize listener, window.onload bootstrap
+```
+
+## Working Rules & Token-Saving Tips
+
+- **Stay zero-build:** Plain HTML, CSS, and browser ES modules (`<script type="module">`). Everything must run straight from GitHub Pages.
+- **Edit narrowly:** Change only the relevant module (e.g. tweak scoring balance in `js/constants.js` or `js/scoring.js`, physics feel in `js/physics.js`, visual styling in the matching `css/*.css` file).
+- **Avoid re-reading unchanged files:** Use the File Map above to jump directly to the file responsible for a task.
+- **Preserve mobile UX:** Keep the `480px` portrait shell, `100dvh`, safe-area insets, and `touch-action` rules intact.
+- **3D face alignment:** `FACE_ROT` in `js/constants.js` must stay matched to `.face-0`..`.face-5` transforms in `css/tray.css`.
+- **Keep `memory.md` current:** If you add new modules, mechanics, or materials, update the relevant section briefly.
+- **Legacy backup:** `clatter_v3_phase_1_prototype.html` is the original single-file prototype kept locally (not deployed to GitHub Pages).
+
+## GitHub Pages Publishing
+
+- **Repo:** `DonStarke/clatter` (public, default branch `main`)
+- **Live URL:** `https://donstarke.github.io/clatter/`
+- **Source:** `main` branch root (`/`)
+- Deploy `index.html`, `css/*`, `js/*`, and `memory.md` (exclude local backups like `clatter_v3_phase_1_prototype.html`).
+- If `git` is unavailable locally, publish via the GitHub CLI/API (`gh api` Git Trees/Commits API or Contents API).
