@@ -254,9 +254,19 @@ window.addEventListener('resize', () => {
   if (!state.isRolling && !isSplashOpen()) rebuildTrayDice();
 });
 
-window.onload = function () {
-  initShakeSensor();
+let booted = false;
+function boot() {
+  if (booted) return;
+  booted = true;
   bindTutorialEvents();
   setupSplash();
+  initShakeSensor();
   requestAnimationFrame(physicsStep);
-};
+}
+
+// Modules are deferred; window.onload may already have fired on mobile/cached loads
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
+}

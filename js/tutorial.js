@@ -49,7 +49,14 @@ function renderStep() {
   });
 
   const btnBack = document.getElementById('tut-back');
-  btnBack.style.visibility = currentStep === 0 ? 'hidden' : 'visible';
+  const nav = btnBack.parentElement;
+  if (currentStep === 0) {
+    btnBack.style.display = 'none';
+    nav.style.gridTemplateColumns = '1fr';
+  } else {
+    btnBack.style.display = 'block';
+    nav.style.gridTemplateColumns = '1fr 2fr';
+  }
   btnBack.disabled = currentStep === 0;
 
   const btnNext = document.getElementById('tut-next');
