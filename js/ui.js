@@ -1,7 +1,7 @@
 // HUD updates and modal rendering (Set Face, Pouch, End Encounter)
 
-import { LETTER_PTS, MAT_META } from './constants.js?v=1.2.1';
-import { state, elModeBanner } from './state.js?v=1.2.1';
+import { LETTER_PTS, MAT_META } from './constants.js?v=1.3.0';
+import { state, elModeBanner } from './state.js?v=1.3.0';
 
 export function updateHUD() {
   document.getElementById('enc-badge').textContent = `ENC ${state.encounter}`;

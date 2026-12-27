@@ -1,0 +1,10 @@
+Clatter v1.3.0 — Full 6-DOF IMU Physics (Gyroscope + Accelerometer + Tilt Gravity)
+
+- Upgraded js/shake.js to stream full DeviceMotion telemetry: linear acceleration (ax, ay, az), gyroscope angular velocity (rotationRate alpha/beta/gamma in rad/s), and low-pass filtered gravity vector (gx, gy, gz).
+- Combined accelerometer and gyroscope energy starts and sustains live shakes so both shaking and wrist-twisting feel responsive (START 6.8, ACTIVE 3.5).
+- Updated applyLiveShakeForce() in js/physics.js to apply:
+  * Translational box inertia from the accelerometer.
+  * Tangential swirl (r × ω) and pitch/roll whip + direct 3D spin from the gyroscope.
+  * Dynamic tilted gravity following the phone's physical angle during shakes, smoothly blending back to straight down when released so dice settle flat and right themselves.
+- Updated rattle audio timing/intensity to follow combined IMU energy.
+- Bumped version and all internal ES module cache-busting query strings to v1.3.0.

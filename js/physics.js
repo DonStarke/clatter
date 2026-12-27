@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.2.1';
-import { state, elTray } from './state.js?v=1.2.1';
-import { sfx } from './audio.js?v=1.2.1';
-import { renderRack } from './scoring.js?v=1.2.1';
-import { updateHUD } from './ui.js?v=1.2.1';
+import { LETTER_PTS } from './constants.js?v=1.3.0';
+import { state, elTray } from './state.js?v=1.3.0';
+import { sfx } from './audio.js?v=1.3.0';
+import { renderRack } from './scoring.js?v=1.3.0';
+import { updateHUD } from './ui.js?v=1.3.0';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,7 +17,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.2.1';
+} from './materials3d.js?v=1.3.0';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -78,6 +78,9 @@ let pointerNdc = new THREE.Vector2();
 let pointerDownPos = null;
 let dieClickHandler = null;
 let hoverDieId = null;
+
+const DEFAULT_GRAVITY_Y = -28;
+const tmpGravityTarget = new CANNON.Vec3(0, DEFAULT_GRAVITY_Y, 0);
 
 let lastFrameTs = 0;
 let lastClackTs = 0;
@@ -695,41 +698,71 @@ export function startLiveShake() {
   return true;
 }
 
-export function applyLiveShakeForce(ax, ay, az, mag) {
+export function applyLiveShakeForce({ ax = 0, ay = 0, az = 0, mag = 0, wx = 0, wy = 0, wz = 0, gx = 0, gy = 0, gz = -9.8 }) {
   if (!liveShaking || !initialized) return;
   rollElapsed = 0;
   settleHold = 0;
 
-  const strength = Math.min(2.2, Math.max(0.35, mag / 10));
-  // Map phone axes to tray world axes: +X right, +Z toward player, +Y lift
-  const fx = THREE.MathUtils.clamp(-ax * 0.95, -18, 18);
-  const fz = THREE.MathUtils.clamp(ay * 0.95, -18, 18);
-  const lift = THREE.MathUtils.clamp(Math.abs(az) * 0.45 + mag * 0.35, 3.2, 13.5);
+  // Map phone tilt gravity into tray world space (clamped so gravity stays playable)
+  const tiltX = THREE.MathUtils.clamp(-gx * 1.15, -13, 13);
+  const tiltZ = THREE.MathUtils.clamp(gy * 1.15, -13, 13);
+  const tiltDown = THREE.MathUtils.clamp(-Math.abs(gz) * 2.4 - 12, -32, -16);
+  tmpGravityTarget.set(tiltX, tiltDown, tiltZ);
+
+  const gyroMag = Math.hypot(wx, wy, wz);
+  const energy = mag + gyroMag * 1.35;
+  const strength = Math.min(2.4, Math.max(0.35, energy / 10));
+
+  // Inertia from linear box acceleration: moving the box right pushes dice left toward the trailing wall
+  const inertiaX = THREE.MathUtils.clamp(-ax * 1.05, -18, 18);
+  const inertiaZ = THREE.MathUtils.clamp(ay * 1.05, -18, 18);
+  const lift = THREE.MathUtils.clamp(Math.abs(az) * 0.55 + energy * 0.34, 2.8, 14.0);
 
   physicsList.forEach(p => {
     if (p.die.shattered || p.die.locked || p.body.type !== CANNON.Body.DYNAMIC) return;
     p.body.wakeUp();
     p.flipAnim = null;
-    // Direct impulse proportional to phone shake + subtle per-die scatter so they clatter off each other
-    const jx = (Math.random() - 0.5) * 4.2 * strength;
-    const jz = (Math.random() - 0.5) * 4.2 * strength;
-    const jy = lift * (0.65 + Math.random() * 0.55) * (p.body.position.y < 1.3 ? 1 : 0.35);
 
-    p.body.velocity.x = THREE.MathUtils.clamp(p.body.velocity.x * 0.55 + (fx + jx) * 0.6, -13, 13);
-    p.body.velocity.z = THREE.MathUtils.clamp(p.body.velocity.z * 0.55 + (fz + jz) * 0.6, -13, 13);
-    if (p.body.position.y < 1.8) {
-      p.body.velocity.y = Math.max(p.body.velocity.y, jy * 0.55);
+    // Tangential swirl from gyroscope twist (r × ω) like swirling a real dice box
+    const px = p.body.position.x;
+    const pz = p.body.position.z;
+    const swirlX = -pz * wy * 1.4;
+    const swirlZ = px * wy * 1.4;
+
+    // Rotational pitch/roll whip from gyro beta (wx) and gamma (wz)
+    const whipX = THREE.MathUtils.clamp(-wz * 1.65, -10, 10);
+    const whipZ = THREE.MathUtils.clamp(wx * 1.65, -10, 10);
+
+    const jx = (Math.random() - 0.5) * 3.6 * strength;
+    const jz = (Math.random() - 0.5) * 3.6 * strength;
+    const jy = lift * (0.62 + Math.random() * 0.5) * (p.body.position.y < 1.25 ? 1 : 0.32);
+
+    p.body.velocity.x = THREE.MathUtils.clamp(p.body.velocity.x * 0.52 + (inertiaX + swirlX + whipX + jx) * 0.56, -13.5, 13.5);
+    p.body.velocity.z = THREE.MathUtils.clamp(p.body.velocity.z * 0.52 + (inertiaZ + swirlZ + whipZ + jz) * 0.56, -13.5, 13.5);
+    if (p.body.position.y < 1.75) {
+      p.body.velocity.y = Math.max(p.body.velocity.y, jy * 0.52);
     }
 
-    p.body.angularVelocity.x += (fz * 0.6 + (Math.random() - 0.5) * 14) * 0.65;
-    p.body.angularVelocity.y += ((Math.random() - 0.5) * 12) * 0.65;
-    p.body.angularVelocity.z += (-fx * 0.6 + (Math.random() - 0.5) * 14) * 0.65;
+    // Direct 3D spin correlated with gyroscope angular velocity + translational tumble
+    p.body.angularVelocity.x = THREE.MathUtils.clamp(
+      p.body.angularVelocity.x * 0.6 + (wx * 2.8 + inertiaZ * 0.55 + (Math.random() - 0.5) * 7),
+      -26, 26
+    );
+    p.body.angularVelocity.y = THREE.MathUtils.clamp(
+      p.body.angularVelocity.y * 0.6 + (wy * 3.1 + (Math.random() - 0.5) * 6),
+      -24, 24
+    );
+    p.body.angularVelocity.z = THREE.MathUtils.clamp(
+      p.body.angularVelocity.z * 0.6 + (wz * 2.8 - inertiaX * 0.55 + (Math.random() - 0.5) * 7),
+      -26, 26
+    );
   });
 }
 
 export function endLiveShake() {
   if (!liveShaking) return;
   liveShaking = false;
+  tmpGravityTarget.set(0, DEFAULT_GRAVITY_Y, 0);
   rollElapsed = 0;
   settleHold = 0;
 }
@@ -819,6 +852,12 @@ export function physicsStep(ts) {
   if (!lastFrameTs) lastFrameTs = ts;
   const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
   lastFrameTs = ts;
+
+  // Smoothly blend physics gravity toward current box tilt (or straight down once released)
+  const gLerp = liveShaking ? 0.25 : 0.14;
+  world.gravity.x += (tmpGravityTarget.x - world.gravity.x) * gLerp;
+  world.gravity.y += (tmpGravityTarget.y - world.gravity.y) * gLerp;
+  world.gravity.z += (tmpGravityTarget.z - world.gravity.z) * gLerp;
 
   world.step(FIXED_DT, dt, 4);
 
