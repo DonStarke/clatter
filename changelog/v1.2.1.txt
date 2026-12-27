@@ -1,0 +1,7 @@
+Clatter v1.2.1 — Exact Upright Letter Orientation & Live Continuous Phone Shake
+
+- Fixed getTargetQuaternionForFace() in js/physics.js using an explicit orthonormal basis per face (normal -> +Y, letter up -> -Z, letter right -> +X) so every single face (0..5) always rights itself in exact upright reading orientation instead of sideways or upside down.
+- Replaced threshold-only one-shot shake detection in js/shake.js with responsive, continuous live shake physics coupled directly to phone acceleration (START 7.2 m/s², ACTIVE 3.8 m/s²).
+- Added startLiveShake(), applyLiveShakeForce(), and endLiveShake() in js/physics.js: continuing to shake the phone keeps tumbling and rattling unlocked dice (locked dice stay anchored as obstacles), spending only 1 reroll per shake session, until you stop and let them settle flat and right themselves.
+- Added rate-limited playShakePulse() in js/audio.js so wooden rattle sounds stay directly correlated with shake strength.
+- Bumped version and all internal ES module cache-busting query strings to v1.2.1.

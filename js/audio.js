@@ -145,6 +145,23 @@ export class SoundFX {
     this.vibe(16);
   }
 
+  // Soft continuous rattle pulse correlated with live phone shaking
+  playShakePulse(strength = 0.6) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const s = Math.max(0.2, Math.min(1.0, strength));
+    const pitch = 0.8 + Math.random() * 0.42;
+    this._woodKnock(t, 0.2 * s, pitch, true);
+    if (Math.random() < 0.72) {
+      this._woodKnock(t + 0.02 + Math.random() * 0.022, 0.14 * s, pitch * (0.9 + Math.random() * 0.24), false);
+    }
+    if (Math.random() < 0.4) {
+      this._feltThud(t + 0.01, 0.12 * s, 0.82 + Math.random() * 0.26);
+    }
+  }
+
   // Hard-wood-on-hard-wood collision between two dice
   playClack(strength = 0.6) {
     if (this.muted) return;

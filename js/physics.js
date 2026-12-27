@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=1.2.0';
-import { state, elTray } from './state.js?v=1.2.0';
-import { sfx } from './audio.js?v=1.2.0';
-import { renderRack } from './scoring.js?v=1.2.0';
-import { updateHUD } from './ui.js?v=1.2.0';
+import { LETTER_PTS } from './constants.js?v=1.2.1';
+import { state, elTray } from './state.js?v=1.2.1';
+import { sfx } from './audio.js?v=1.2.1';
+import { renderRack } from './scoring.js?v=1.2.1';
+import { updateHUD } from './ui.js?v=1.2.1';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -17,7 +17,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getLockBadgeTexture
-} from './materials3d.js?v=1.2.0';
+} from './materials3d.js?v=1.2.1';
 
 export let physicsList = []; // { die, group, bodyMat, faceMats, lockRing, rackRing, lockSprite, body, settled, flipAnim, nudgeCount }
 
@@ -29,14 +29,15 @@ const WALL_HEIGHT = 0.45;
 const WALL_THICKNESS = 0.11;
 const FIXED_DT = 1 / 60;
 
-// Face index (0..5) matches constants.js and starter pouch order
+// Face index (0..5) matches constants.js and starter pouch order.
+// `up` is the local vector pointing toward the top of the painted letter.
 const FACE_DEFS = [
-  { normal: new THREE.Vector3(0, 0, 1),  pos: [0, 0, DIE_HALF + 0.002],   rot: [0, 0, 0] },            // 0: Front
-  { normal: new THREE.Vector3(0, 0, -1), pos: [0, 0, -DIE_HALF - 0.002],  rot: [0, Math.PI, 0] },      // 1: Back
-  { normal: new THREE.Vector3(1, 0, 0),  pos: [DIE_HALF + 0.002, 0, 0],   rot: [0, Math.PI / 2, 0] },  // 2: Right
-  { normal: new THREE.Vector3(-1, 0, 0), pos: [-DIE_HALF - 0.002, 0, 0],  rot: [0, -Math.PI / 2, 0] }, // 3: Left
-  { normal: new THREE.Vector3(0, 1, 0),  pos: [0, DIE_HALF + 0.002, 0],   rot: [-Math.PI / 2, 0, 0] }, // 4: Top
-  { normal: new THREE.Vector3(0, -1, 0), pos: [0, -DIE_HALF - 0.002, 0],  rot: [Math.PI / 2, 0, 0] }   // 5: Bottom
+  { normal: new THREE.Vector3(0, 0, 1),  up: new THREE.Vector3(0, 1, 0),  pos: [0, 0, DIE_HALF + 0.002],   rot: [0, 0, 0] },            // 0: Front
+  { normal: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0),  pos: [0, 0, -DIE_HALF - 0.002],  rot: [0, Math.PI, 0] },      // 1: Back
+  { normal: new THREE.Vector3(1, 0, 0),  up: new THREE.Vector3(0, 1, 0),  pos: [DIE_HALF + 0.002, 0, 0],   rot: [0, Math.PI / 2, 0] },  // 2: Right
+  { normal: new THREE.Vector3(-1, 0, 0), up: new THREE.Vector3(0, 1, 0),  pos: [-DIE_HALF - 0.002, 0, 0],  rot: [0, -Math.PI / 2, 0] }, // 3: Left
+  { normal: new THREE.Vector3(0, 1, 0),  up: new THREE.Vector3(0, 0, -1), pos: [0, DIE_HALF + 0.002, 0],   rot: [-Math.PI / 2, 0, 0] }, // 4: Top
+  { normal: new THREE.Vector3(0, -1, 0), up: new THREE.Vector3(0, 0, 1),  pos: [0, -DIE_HALF - 0.002, 0],  rot: [Math.PI / 2, 0, 0] }   // 5: Bottom
 ];
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
@@ -83,17 +84,26 @@ let lastClackTs = 0;
 let rollElapsed = 0;
 let settleHold = 0;
 let rightingCountdown = -1;
+let liveShaking = false;
 let initialized = false;
 
 export function setDieClickHandler(fn) {
   dieClickHandler = fn;
 }
 
+// Compute exact quaternion that puts `faceIdx`'s normal straight up (+Y)
+// AND its letter top (`def.up`) pointing straight toward the top of the screen (-Z).
 function getTargetQuaternionForFace(faceIdx, yawRad = 0) {
   const def = FACE_DEFS[faceIdx] || FACE_DEFS[0];
-  const q = new THREE.Quaternion().setFromUnitVectors(def.normal, UP_VEC);
-  const yaw = new THREE.Quaternion().setFromAxisAngle(UP_VEC, yawRad);
-  return yaw.multiply(q);
+  const right = new THREE.Vector3().crossVectors(def.up, def.normal).normalize();
+  const back = def.up.clone().negate();
+  const basis = new THREE.Matrix4().makeBasis(right, def.normal, back);
+  const q = new THREE.Quaternion().setFromRotationMatrix(basis).invert();
+  if (yawRad !== 0) {
+    const yaw = new THREE.Quaternion().setFromAxisAngle(UP_VEC, yawRad);
+    q.premultiply(yaw);
+  }
+  return q;
 }
 
 function detectTopFaceFromQuat(quat) {
@@ -646,8 +656,87 @@ export function setDieFace(dieId, faceIdx) {
   sfx.playBounce(p.die.material, 0.55);
 }
 
+export function startLiveShake() {
+  initEngine();
+  const toShake = physicsList.filter(p => !p.die.shattered && !p.die.locked);
+  const locked = physicsList.filter(p => !p.die.shattered && p.die.locked);
+  if (toShake.length === 0) return false;
+
+  locked.forEach(p => {
+    p.body.type = CANNON.Body.STATIC;
+    p.body.velocity.set(0, 0, 0);
+    p.body.angularVelocity.set(0, 0, 0);
+    p.settled = true;
+  });
+
+  liveShaking = true;
+  state.isRolling = true;
+  rollElapsed = 0;
+  settleHold = 0;
+  rightingCountdown = -1;
+
+  toShake.forEach(p => {
+    p.die.inRack = false;
+    p.flipAnim = null;
+    p.settled = false;
+    p.nudgeCount = 0;
+    const cfg = MAT_PHYSICS[p.die.material] || MAT_PHYSICS.wood;
+    p.body.type = CANNON.Body.DYNAMIC;
+    p.body.mass = cfg.mass;
+    p.body.updateMassProperties();
+    p.body.wakeUp();
+  });
+
+  state.rackIds = [];
+  state.selectedRackId = null;
+  syncDieClasses();
+  renderRack();
+  updateHUD();
+  return true;
+}
+
+export function applyLiveShakeForce(ax, ay, az, mag) {
+  if (!liveShaking || !initialized) return;
+  rollElapsed = 0;
+  settleHold = 0;
+
+  const strength = Math.min(2.2, Math.max(0.35, mag / 10));
+  // Map phone axes to tray world axes: +X right, +Z toward player, +Y lift
+  const fx = THREE.MathUtils.clamp(-ax * 0.95, -18, 18);
+  const fz = THREE.MathUtils.clamp(ay * 0.95, -18, 18);
+  const lift = THREE.MathUtils.clamp(Math.abs(az) * 0.45 + mag * 0.35, 3.2, 13.5);
+
+  physicsList.forEach(p => {
+    if (p.die.shattered || p.die.locked || p.body.type !== CANNON.Body.DYNAMIC) return;
+    p.body.wakeUp();
+    p.flipAnim = null;
+    // Direct impulse proportional to phone shake + subtle per-die scatter so they clatter off each other
+    const jx = (Math.random() - 0.5) * 4.2 * strength;
+    const jz = (Math.random() - 0.5) * 4.2 * strength;
+    const jy = lift * (0.65 + Math.random() * 0.55) * (p.body.position.y < 1.3 ? 1 : 0.35);
+
+    p.body.velocity.x = THREE.MathUtils.clamp(p.body.velocity.x * 0.55 + (fx + jx) * 0.6, -13, 13);
+    p.body.velocity.z = THREE.MathUtils.clamp(p.body.velocity.z * 0.55 + (fz + jz) * 0.6, -13, 13);
+    if (p.body.position.y < 1.8) {
+      p.body.velocity.y = Math.max(p.body.velocity.y, jy * 0.55);
+    }
+
+    p.body.angularVelocity.x += (fz * 0.6 + (Math.random() - 0.5) * 14) * 0.65;
+    p.body.angularVelocity.y += ((Math.random() - 0.5) * 12) * 0.65;
+    p.body.angularVelocity.z += (-fx * 0.6 + (Math.random() - 0.5) * 14) * 0.65;
+  });
+}
+
+export function endLiveShake() {
+  if (!liveShaking) return;
+  liveShaking = false;
+  rollElapsed = 0;
+  settleHold = 0;
+}
+
 export function triggerPhysicsRoll(onlyUnlocked = true) {
   initEngine();
+  liveShaking = false;
 
   // Compute non-overlapping spawn positions above the tray so tossed dice never clip into each other
   const toRoll = physicsList.filter(p => !p.die.shattered && !(onlyUnlocked && p.die.locked));
@@ -837,7 +926,7 @@ export function physicsStep(ts) {
     syncVisualToBody(p);
   }
 
-  if (state.isRolling) {
+  if (state.isRolling && !liveShaking) {
     rollElapsed += dt;
     if (stillMoving === 0) {
       settleHold += dt;
