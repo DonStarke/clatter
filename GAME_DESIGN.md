@@ -1,45 +1,48 @@
-# Clatter — Game Design Overview (v2.0.0)
+# Clatter — Game Design Overview (v3.0.0)
 
 ## Vision
 
-**CLATTER** is a portrait-mode, tactile 3D wooden letter-dice word game designed around phone motion sensors, crisp linear haptics, and warm procedural wooden dice audio. Shake your phone like a leather dice cup, toss 7 classic wooden letter dice onto an emerald felt tray, and craft high-scoring words across an 8-round escalation of marked-dice constraints.
+**CLATTER** is a portrait-mode, tactile 3D wooden letter-dice word game focused on **Lock & Chase** excitement, crafting long words, and satisfying between-round upgrades. Roll 7 friendly carved wooden dice onto an emerald felt tray, lock the letters you want in your Word Rack, gamble rerolls to chase 6–7+ letter monsters, weave in Gold `★` bonus dice and Wild `?` faces, and pick upgrades across a winnable 5-round run (plus Endless Mode).
 
 ---
 
 ## Core Loop & Rules
 
-- **8-Round Run Structure:**
-  - **4 turns** per round.
-  - **Rounds 1–2 (Long Words):** Targets `180` and `260` — build long, high-value words with no forced dice.
-  - **Rounds 3–4 (1 Marked Die):** Targets `300` and `360` — **1 gold-highlighted die (`★`)** must be included in every submitted word.
-  - **Rounds 5–6 (2 Marked Dice):** Targets `400` and `460` — **2 gold-highlighted dice (`★`)** must be included in every submitted word.
-  - **Rounds 7–8 (3 Marked Dice):** Targets `500` and `560` — **3 gold-highlighted dice (`★`)** must be included. Clearing Round 8 wins the run!
-- **Fixed 7-Die Wooden Set (No Bag, No Special Materials):**
-  - All 7 dice are uniform carved wood with standard Scrabble letter points (`A–T = 1`, `D/G = 2`, `B/C/M/P = 3`, `F/H/V/W/Y = 4`, `K = 5`, `J/X = 8`, `QU/Z = 10`).
-  - Covers all 26 letters across 42 faces, with **`QU`** replacing `Q` (counting as 2 letters in word length and 10 Scrabble points):
+- **5-Round Run + Endless Mode:**
+  - **4 turns** and a shared pool of **6 rerolls** per round.
+  - **Round 1 (`220`):** Warm Up — 1 Gold `★` bonus die.
+  - **Round 2 (`380`):** Heating Up — 1 Gold `★` bonus die.
+  - **Round 3 (`580`):** Big Words — 1 Gold `★` bonus die.
+  - **Round 4 (`820`):** Double Gold — 2 Gold `★` bonus dice.
+  - **Round 5 (`1,100`):** Final Round — 2 Gold `★` bonus dice. Clearing Round 5 wins the run!
+  - **Endless Mode (Rounds 6+):** After beating Round 5, optionally pick another upgrade and continue into escalating Endless rounds (`1,480`, `1,970`, `2,570`...) chasing personal bests.
+  - **Spare-Turn Carryover:** Each unused turn when clearing a round grants **+1 bonus reroll** (up to `+2`) in the next round.
+- **Friendly 7-Die Wooden Set (with Wild `?`):**
+  - Tuned for smooth 5–7+ letter words (~38% vowels/Y) without dead-letter lockouts:
     - `d1`: `A, E, I, O, U, E`
     - `d2`: `A, E, I, O, U, Y`
     - `d3`: `S, T, R, N, L, E`
     - `d4`: `S, T, R, N, D, A`
     - `d5`: `C, M, P, H, L, O`
-    - `d6`: `D, G, B, F, W, I`
-    - `d7`: `K, V, J, X, Z, QU`
-- **Smart Post-Roll Marking:**
-  - After all 7 dice settle on the felt, the game selects the required `1`, `2`, or `3` highlighted dice from combinations guaranteed to have rich playable word options in `CSW24` (tiered preference for ≥ 5 words of 4+ letters and ≥ 10 total words, stepping down gracefully, with a free auto-reroll fallback if zero combos exist).
-  - Marked dice glow warm gold in 3D with a pulsing felt halo ring and floating `★` badge.
-- **Full-Board Rolling & Shake Controls:**
-  - **4 full-board rerolls** per turn (tap **ROLL ALL** or shake your phone firmly).
-  - No per-die locking — every reroll tumbles all 7 dice fresh and assigns new smart marks upon landing.
-  - Drag dice gently around the felt tray to organize and inspect letters without spending a reroll.
-- **Word Building & Validation:**
-  - Tap dice in the tray to add to the Word Rack; tap any tile in the rack to remove it and all later letters.
-  - Submit requires at least 2 letters and every currently marked `★` die.
-  - `DICT: UK` validates against the British Scrabble Dictionary (`CSW24` via jsDelivr, with online API fallback) only on submit, displaying definitions above the tray and on the round-end modal. `DICT: FREE` allows any 2+ letter word.
+    - `d6`: `D, G, B, F, R, I`
+    - `d7`: `?, K, V, W, Z, QU` (`?` = purple-gold **Wild** face, pick any letter A–Z!)
+- **Lock & Chase Rerolling:**
+  - Tapping dice in the tray locks them into your **Word Rack**.
+  - Tapping **ROLL** rerolls **only the unlocked dice** on the felt (or all dice if your rack is empty).
+  - Tapping any tile in the Word Rack removes **only that single tile**, making partial-word editing effortless.
+  - Locked Gold `★` dice stay golden across partial rerolls!
+- **Gold `★` Bonus Dice (Pure Reward, Never Mandatory):**
+  - After rolls settle, 1–2 playable dice glow warm gold (`★`).
+  - Including a Gold `★` die in your word adds **`+2 Mult`** (or **`+4 Mult`** with *Midas Touch*).
+- **Long-Word Momentum:**
+  - **5+ letter words** build a **🔥 Hot Streak** (`+1 Mult` per consecutive 5+ word, up to `+5×`).
+  - **6+ letter words** refund **`+1 Reroll`** immediately!
+  - **7+ dice used (Full Tray):** `+25 pts`, `+2 mult`.
+- **Between-Round Perks (Pick 1 of 3):**
+  - After clearing every round, choose 1 of 3 simple upgrades: *Wild Engraver* (upgrade a rare face to `?`), *Golden Luck* (`+1` Gold `★` die), *Wordsmith* (`+2×` on 5+ letters), *Deep Cup* (`+2` rerolls/round), *Extra Turn* (`5` turns/round), *Midas Touch* (Gold `★` gives `+4×`), *Heavy Ink* (`+3` base pts/letter), *Master Crafter* (`+30 pts & +2×` on 6+ letters), or *Eighth Die* (add a friendly 8th die `E, A, S, T, R, ?`).
 - **Scoring Formula:**
-  `Word Score = (Base Length Pts + Letter Pts + Full Tray Bonus) × Mult`
-  - Standard Scrabble `LETTER_PTS` (with `QU = 10`).
-  - `LEN_TABLE`: 2→(5, 1×), 3→(10, 1×), 4→(20, 2×), 5→(35, 3×), 6→(55, 4×), 7→(80, 6×), 8→(95, 7×).
-  - **Full Tray Bonus (all 7 dice used):** `+20 pts`, `+2 mult`.
-- **Onboarding & Persistence:**
-  - Splash screen with version badge, auto-saved **Continue Game** (`localStorage` key `clatter_save_v2`), and **New Game**.
-  - 4-step interactive **How to Play** tutorial on New Game with a **Skip** button.
+  `Word Score = (Base Length Pts + Letter Pts + Perk/Full-Tray Pts) × (Base Length Mult + Gold ★ Mult + Streak Mult + Perk/Full-Tray Mult)`
+  - `LEN_TABLE`: 2→(5, 1×), 3→(12, 1×), 4→(24, 2×), 5→(40, 3×), 6→(62, 4×), 7→(90, 6×), 8→(115, 7×), 9→(140, 8×).
+- **Dictionary & Persistence:**
+  - `DICT: UK` validates against `CSW24` on submit with definitions; `DICT: FREE` allows any 2+ letter word.
+  - Auto-saves active runs (`clatter_save_v3`) and tracks personal best run score, highest round, and top word (`clatter_highscores_v3`).

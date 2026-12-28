@@ -1,0 +1,16 @@
+Clatter v3.0.0 — "Lock, Chase & Upgrade" Fun & Winnability Overhaul
+
+Major Gameplay Redesign:
+- Lock & Chase Rerolling (Yahtzee-style): Tapping dice locks them into your Word Rack; tapping ROLL rerolls ONLY the unlocked dice on the 3D felt tray (showing live counts like "ROLL 3 (5)"). Tapping a single tile in the rack unlocks just that die for effortless word editing.
+- Shared Round Reroll Pool & Spare-Turn Carryover: 6 rerolls shared across the 4 turns of a round for real push-your-luck tension, plus up to +2 bonus rerolls carried over from unused turns when clearing a round early.
+- Rebalanced Friendly 7-Die Set + Wild '?' Face: Replaced the dead-letter die with a friendly, high-vowel distribution (~38% vowels/Y) and added a glowing purple-gold Wild '?' face on d7. Tapping a Wild die opens a fast A–Z letter picker (with vowels highlighted) so you can turn it into any letter.
+- Gold ★ Bonus Dice (Reward, Not Punishment): Gold ★ dice are no longer mandatory lockouts — instead, weaving any Gold ★ die into your word grants a massive +2 Mult bonus (or +4 Mult with Midas Touch), and locked Gold dice keep their ★ across partial rerolls!
+- Long-Word Momentum: Spelling 5+ letter words builds a 🔥 Hot Streak (+1× Mult per consecutive 5+ word, up to +5×), 6+ letter words refund +1 Reroll immediately, and using 7+ dice awards a +25 Pts / +2× Mult Full Tray Bonus.
+- Between-Round Upgrades (Pick 1 of 3 Perks): Clearing each round presents 3 simple, high-impact upgrades (Wild Engraver, Golden Luck, Wordsmith, Deep Cup, Extra Turn, Midas Touch, Heavy Ink, Master Crafter, and Eighth Die).
+- Punchy 5-Round Run + Endless Mode: Rebalanced, genuinely winnable 5-round progression (220 → 380 → 580 → 820 → 1,100) with a celebratory Run Victory at Round 5 and optional Endless Mode (Rounds 6+) plus persistent personal bests on the splash screen.
+
+UI, Physics & Polish:
+- Added last-turn pulsing danger highlight on the Turns box and low-reroll highlight on Rerolls.
+- Replaced the shake sensor badge with live Gold Bonus, Hot Streak, and clickable Active Upgrades (⚡) pills (phone shake mechanic unhooked for now).
+- Upgraded 3D tray slot layout and physics collision filtering to cleanly support partial rolling and 7–8 dice.
+- Updated tutorial, save format (clatter_save_v3 + clatter_highscores_v3), audio chimes for Wild/Perk picks, and GAME_DESIGN.md / memory.md.

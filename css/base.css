@@ -102,6 +102,11 @@ button {
   color: #fcd34d;
   white-space: nowrap;
 }
+.badge.endless {
+  background: rgba(139, 92, 246, 0.28);
+  border-color: rgba(196, 181, 253, 0.65);
+  color: #e9d5ff;
+}
 .score-line {
   display: flex;
   align-items: baseline;
@@ -130,6 +135,21 @@ button {
   padding: 4px 8px;
   text-align: center;
   min-width: 48px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.counter-box.danger {
+  background: rgba(136, 19, 55, 0.62);
+  border-color: rgba(251, 113, 133, 0.85);
+  animation: dangerPulse 1.15s ease-in-out infinite;
+}
+.counter-box.danger .counter-val.turns { color: #fda4af; }
+.counter-box.low {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+.counter-box.low .counter-val.rerolls { color: #fcd34d; }
+@keyframes dangerPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.35); }
+  50% { box-shadow: 0 0 12px 1px rgba(251, 113, 133, 0.55); }
 }
 .counter-lbl {
   font-size: 9px;
@@ -221,29 +241,37 @@ button {
   color: #6ee7b7;
 }
 
-.status-pill {
+.streak-pill {
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 900;
+  padding: 3px 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 46, 0.9);
+  color: #94a3b8;
+}
+.streak-pill.hot {
+  border-color: rgba(251, 146, 60, 0.8);
+  background: rgba(154, 52, 18, 0.72);
+  color: #fed7aa;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.38);
+}
+
+.perk-pill {
+  font-size: 9px;
+  font-weight: 900;
   padding: 3px 7px;
   border-radius: 99px;
   border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 46, 0.9);
+  background: rgba(30, 41, 46, 0.92);
   color: #cbd5e1;
   white-space: nowrap;
   letter-spacing: 0.03em;
 }
-.status-pill.ready {
-  border-color: rgba(16, 185, 129, 0.65);
-  background: rgba(6, 78, 59, 0.7);
-  color: #6ee7b7;
-}
-.status-pill.tap {
-  border-color: rgba(56, 189, 248, 0.65);
-  background: rgba(12, 74, 110, 0.7);
-  color: #7dd3fc;
-}
-.status-pill.blocked {
-  border-color: rgba(245, 158, 11, 0.6);
-  background: rgba(120, 53, 15, 0.55);
-  color: #fcd34d;
+.perk-pill.has-perks {
+  border-color: rgba(167, 139, 250, 0.75);
+  background: rgba(76, 29, 149, 0.65);
+  color: #e9d5ff;
 }

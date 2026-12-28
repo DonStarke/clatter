@@ -74,6 +74,16 @@
   text-transform: uppercase;
   color: #cbd5e1;
 }
+.splash-best {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 99px;
+  padding: 4px 10px;
+}
 
 .splash-actions {
   width: 100%;

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CLATTER — 3D Wooden Letter-Dice Word Game</title>
-  <link rel="stylesheet" href="css/base.css?v=2.0.0" />
-  <link rel="stylesheet" href="css/rack.css?v=2.0.0" />
-  <link rel="stylesheet" href="css/tray.css?v=2.0.0" />
-  <link rel="stylesheet" href="css/controls.css?v=2.0.0" />
-  <link rel="stylesheet" href="css/overlay.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/base.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/rack.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/tray.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/controls.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/overlay.css?v=3.0.0" />
   <script type="importmap">
     {
       "imports": {
@@ -26,22 +26,22 @@
       <div>
         <div class="brand-row">
           <span class="brand">CLATTER</span>
-          <span id="round-badge" class="badge">RND 1 / 8</span>
+          <span id="round-badge" class="badge">RND 1 / 5</span>
         </div>
         <div class="score-line">
           <span id="score-now" class="score-now">0</span>
-          <span class="score-goal">/ <span id="score-goal">180</span></span>
+          <span class="score-goal">/ <span id="score-goal">220</span></span>
         </div>
       </div>
 
       <div class="counters">
-        <div class="counter-box">
+        <div id="turns-box" class="counter-box">
           <div class="counter-lbl">Turns</div>
           <div id="turns-val" class="counter-val turns">4</div>
         </div>
-        <div class="counter-box">
+        <div id="rerolls-box" class="counter-box">
           <div class="counter-lbl">Rerolls</div>
-          <div id="rerolls-val" class="counter-val rerolls">4</div>
+          <div id="rerolls-val" class="counter-val rerolls">6</div>
         </div>
       </div>
 
@@ -51,21 +51,22 @@
       </div>
     </header>
 
-    <!-- PROGRESS + MARKED RULE + SENSOR -->
+    <!-- PROGRESS + GOLD BONUS + STREAK + PERKS -->
     <div class="status-row">
       <div class="progress-track">
         <div id="progress-fill" class="progress-fill"></div>
       </div>
-      <span id="mark-pill" class="mark-pill free">LONG WORDS</span>
-      <button id="btn-sensor" class="btn status-pill" title="Motion Sensor Status">SHAKE: READY</button>
+      <span id="mark-pill" class="mark-pill pending">★ = +2× MULT</span>
+      <span id="streak-pill" class="streak-pill">5+ = 🔥 STREAK</span>
+      <button id="btn-perks" class="btn perk-pill" title="View Active Upgrades">⚡ 0</button>
     </div>
 
-    <!-- WORD RACK -->
+    <!-- WORD RACK (ALSO LOCKS DICE FOR REROLLS) -->
     <section id="rack-card" class="rack-card">
       <div class="rack-top">
         <div class="word-info">
           <span id="word-dot" class="word-dot"></span>
-          <span id="word-text" class="word-text">TAP DICE TO SPELL</span>
+          <span id="word-text" class="word-text">LOCK LETTERS TO SPELL</span>
         </div>
         <div class="math-row">
           <span id="math-pts" class="chip pts">0</span>
@@ -77,7 +78,7 @@
       </div>
 
       <div id="word-rack" class="word-rack">
-        <span class="rack-empty">Tap dice to spell · Tap a tile to remove it &amp; later letters</span>
+        <span class="rack-empty">Tap dice to LOCK &amp; spell · Roll rerolls the rest · 6+ letters = +1 Reroll</span>
       </div>
 
       <div class="rack-foot">
@@ -100,23 +101,36 @@
         </div>
         <div id="def-body" class="def-body"></div>
       </div>
+
+      <!-- WILD ? LETTER PICKER -->
+      <div id="wild-picker" class="wild-picker" role="dialog" aria-label="Choose Wild Letter">
+        <div class="wild-head">
+          <span class="wild-title">🃏 PICK WILD LETTER</span>
+          <button id="btn-wild-cancel" class="btn def-close" title="Cancel">✕</button>
+        </div>
+        <div id="wild-grid" class="wild-grid"></div>
+      </div>
+
       <div id="toast" class="toast"></div>
     </main>
 
     <!-- CONTROLS FOOTER -->
     <footer class="footer">
       <div class="action-row">
-        <button id="btn-roll" class="btn roll-btn">🎲 <span id="roll-lbl">ROLL ALL (4)</span></button>
+        <button id="btn-roll" class="btn roll-btn">🎲 <span id="roll-lbl">ROLL ALL (6)</span></button>
         <button id="btn-submit" class="btn submit-btn" disabled>✨ <span id="submit-lbl">SUBMIT WORD</span></button>
       </div>
     </footer>
 
-    <!-- END MODAL -->
+    <!-- END-OF-ROUND / PERK PICKER / VICTORY MODAL -->
     <div id="modal-end" class="modal-backdrop">
       <div class="modal-card end-center">
         <div id="end-emoji" class="end-emoji">🏆</div>
-        <h3 id="end-title" class="modal-title" style="font-size:22px;">ROUND CLEARED!</h3>
+        <h3 id="end-title" class="modal-title" style="font-size:21px;">ROUND CLEARED!</h3>
         <p id="end-sub" class="end-sub"></p>
+
+        <div id="end-stats" class="end-stats" style="display:none;"></div>
+
         <div id="end-def-box" class="end-def-box" style="display:none;">
           <div class="def-word-row">
             <span id="end-def-word" class="def-word"></span>
@@ -124,8 +138,25 @@
           </div>
           <div id="end-def-body" class="end-def-body"></div>
         </div>
-        <button id="btn-next" class="btn end-btn-primary">NEXT ROUND →</button>
+
+        <div id="perk-picker" class="perk-picker" style="display:none;">
+          <div id="perk-picker-hdr" class="perk-picker-hdr">CHOOSE 1 UPGRADE FOR NEXT ROUND</div>
+          <div id="perk-choices" class="perk-choices"></div>
+        </div>
+
+        <button id="btn-next" class="btn end-btn-primary" style="display:none;">NEXT ROUND →</button>
         <button id="btn-new" class="btn end-btn-sec">NEW GAME (ROUND 1)</button>
+      </div>
+    </div>
+
+    <!-- ACTIVE PERKS VIEWER MODAL -->
+    <div id="modal-perks" class="modal-backdrop">
+      <div class="modal-card">
+        <div class="modal-head-row">
+          <h3 class="modal-title">⚡ ACTIVE UPGRADES</h3>
+          <button id="btn-close-perks" class="btn def-close">✕</button>
+        </div>
+        <div id="active-perks-list" class="active-perks-list"></div>
       </div>
     </div>
   </div>
@@ -136,11 +167,12 @@
       <div class="splash-dice-row" aria-hidden="true">
         <div class="splash-die mat-wood">C</div>
         <div class="splash-die mat-wood marked">L</div>
-        <div class="splash-die mat-wood">A</div>
+        <div class="splash-die mat-wood wild">?</div>
         <div class="splash-die mat-wood">T</div>
       </div>
       <h1 class="splash-title">CLATTER</h1>
-      <p class="splash-sub">3D Wooden Letter-Dice Word Game</p>
+      <p class="splash-sub">Lock, Roll &amp; Spell Long Words</p>
+      <div id="splash-best" class="splash-best" style="display:none;"></div>
       <div class="splash-actions">
         <button id="btn-splash-continue" class="btn splash-btn-continue" style="display:none;">
           <span>CONTINUE GAME</span>
@@ -148,7 +180,7 @@
         </button>
         <button id="btn-splash-new" class="btn splash-btn-new">NEW GAME</button>
       </div>
-      <div class="splash-foot">Tap or shake firmly to roll · <span id="splash-version" class="splash-version">v2.0.0</span></div>
+      <div class="splash-foot">Beat 5 rounds &amp; chase Endless high scores · <span id="splash-version" class="splash-version">v3.0.0</span></div>
     </div>
   </div>
 
@@ -170,6 +202,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=2.0.0"></script>
+  <script type="module" src="js/main.js?v=3.0.0"></script>
 </body>
 </html>

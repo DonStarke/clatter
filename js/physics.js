@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
 
-import { LETTER_PTS } from './constants.js?v=2.0.0';
-import { state, elTray, showToast } from './state.js?v=2.0.0';
-import { sfx } from './audio.js?v=2.0.0';
-import { renderRack } from './scoring.js?v=2.0.0';
-import { updateHUD } from './ui.js?v=2.0.0';
-import { saveRun } from './save.js?v=2.0.0';
-import { isDictionaryReady, initDictionary, pickSmartMarkedIndices } from './dictionary.js?v=2.0.0';
+import { LETTER_PTS } from './constants.js?v=3.0.0';
+import { state, elTray, showToast } from './state.js?v=3.0.0';
+import { sfx } from './audio.js?v=3.0.0';
+import { getPerkModifiers } from './perks.js?v=3.0.0';
+import { renderRack } from './scoring.js?v=3.0.0';
+import { updateHUD } from './ui.js?v=3.0.0';
+import { saveRun } from './save.js?v=3.0.0';
+import { isDictionaryReady, initDictionary, pickBonusGoldIndices } from './dictionary.js?v=3.0.0';
 import {
   createStudioEnvMap,
   getFeltTextures,
@@ -20,7 +21,7 @@ import {
   createDieBodyMaterial,
   createDieFaceMaterial,
   getMarkBadgeTexture
-} from './materials3d.js?v=2.0.0';
+} from './materials3d.js?v=3.0.0';
 
 export let physicsList = []; // { die, group, mesh, bodyMat, faceMats, markRing, rackRing, markSprite, body, settled, flipAnim, nudgeCount }
 
@@ -91,7 +92,8 @@ let liveShaking = false;
 let initialized = false;
 let autoRerollCount = 0;
 let autoRerollTimer = null;
-const MAX_AUTO_REROLLS = 5;
+let lastRollWasFull = true;
+const MAX_AUTO_REROLLS = 4;
 
 function clearAutoRerollTimer() {
   if (autoRerollTimer !== null) {
@@ -100,7 +102,7 @@ function clearAutoRerollTimer() {
   }
 }
 
-function assignSmartMarksOrAutoReroll(alive) {
+function assignGoldBonusesOrAutoReroll(alive, rolledIndices, wasFullRoll) {
   if (alive.length < 2) {
     autoRerollCount = 0;
     return;
@@ -112,33 +114,39 @@ function assignSmartMarksOrAutoReroll(alive) {
   const runSelection = () => {
     if (state.isRolling || state.isScoring || state.isChecking) return;
 
-    const result = pickSmartMarkedIndices(
+    const mods = getPerkModifiers();
+    const totalGoldGoal = Math.min(alive.length, (state.goldCount || 1) + mods.extraGold);
+    const lockedMarkedCount = alive.reduce((acc, p) => acc + (p.die.inRack && p.die.marked ? 1 : 0), 0);
+    const needed = Math.max(0, totalGoldGoal - lockedMarkedCount);
+
+    const result = pickBonusGoldIndices(
       faces,
-      state.requiredMarks,
+      needed,
+      rolledIndices,
       state.playedWords,
       state.dictMode === 'uk'
     );
 
-    if (!result.playable) {
+    if (!result.playable && wasFullRoll) {
       if (autoRerollCount < MAX_AUTO_REROLLS) {
         autoRerollCount++;
         rightingCountdown = -1;
-        showToast('No playable combo — free auto re-roll!', 2000);
+        showToast('No playable words — free auto re-roll!', 1800);
         clearAutoRerollTimer();
         autoRerollTimer = setTimeout(() => {
           autoRerollTimer = null;
           if (!state.isRolling && !state.isScoring && !state.isChecking) {
-            triggerPhysicsRoll(true);
+            triggerPhysicsRoll(true, true);
           }
-        }, 550);
+        }, 480);
         return;
       }
     }
 
     autoRerollCount = 0;
     const markedSet = new Set(result.indices);
-    alive.forEach((p, idx) => {
-      p.die.marked = markedSet.has(idx);
+    rolledIndices.forEach(idx => {
+      if (alive[idx]) alive[idx].die.marked = markedSet.has(idx);
     });
 
     if (result.indices.length > 0) {
@@ -558,18 +566,18 @@ function bindPointerEvents(canvas) {
 
 function getSlotPositions(count) {
   const slots = [];
-  const topCount = Math.min(3, count);
+  const topCount = Math.floor(count / 2);
   const botCount = Math.max(0, count - topCount);
-  const maxSpanX = Math.max(2.6, trayW - DIE_SIZE * 1.4);
+  const maxSpanX = Math.max(2.7, trayW - DIE_SIZE * 1.32);
   const rowZ = Math.min(1.18, trayD * 0.24);
 
   for (let i = 0; i < topCount; i++) {
     const t = topCount === 1 ? 0 : (i / (topCount - 1)) - 0.5;
-    slots.push({ x: t * Math.min(maxSpanX, (topCount - 1) * 1.65), z: -rowZ });
+    slots.push({ x: t * Math.min(maxSpanX, (topCount - 1) * 1.48), z: -rowZ });
   }
   for (let i = 0; i < botCount; i++) {
     const t = botCount === 1 ? 0 : (i / (botCount - 1)) - 0.5;
-    slots.push({ x: t * Math.min(maxSpanX, (botCount - 1) * 1.48), z: rowZ });
+    slots.push({ x: t * Math.min(maxSpanX, (botCount - 1) * 1.42), z: rowZ });
   }
   return slots;
 }
@@ -711,7 +719,18 @@ export function syncDieClasses() {
     p.rackRing.visible = dim;
     p.markSprite.visible = marked && !dim;
 
-    // Warm golden highlight on marked dice so they pop clearly on the emerald felt
+    // Ghosted (locked in rack) dice do not block unlocked dice from tumbling smoothly
+    if (p.body) {
+      p.body.collisionResponse = !dim;
+      if (!dim && !state.isRolling && p.body.type === CANNON.Body.STATIC) {
+        p.body.type = CANNON.Body.DYNAMIC;
+        p.body.mass = 1.0;
+        p.body.updateMassProperties();
+        p.body.sleep();
+      }
+    }
+
+    // Warm golden highlight on Gold ★ bonus dice so they pop clearly on the emerald felt
     p.bodyMat.color.copy(marked ? WOOD_COLOR_MARKED : WOOD_COLOR_NORMAL);
     p.bodyMat.emissive.copy(marked && !dim ? EMISSIVE_MARK_BODY : EMISSIVE_NONE);
     p.bodyMat.emissiveIntensity = marked && !dim ? 0.5 : 0;
@@ -879,7 +898,7 @@ export function endLiveShake() {
   settleHold = 0;
 }
 
-export function triggerPhysicsRoll(isAutoReroll = false) {
+export function triggerPhysicsRoll(isAutoReroll = false, fullBoard = true) {
   initEngine();
   liveShaking = false;
   dragState = null;
@@ -892,12 +911,19 @@ export function triggerPhysicsRoll(isAutoReroll = false) {
     return;
   }
 
+  const unlocked = fullBoard ? physicsList : physicsList.filter(p => !p.die.inRack);
+  if (unlocked.length === 0) {
+    showToast('Remove a die from your rack to reroll it');
+    return;
+  }
+
+  lastRollWasFull = fullBoard || unlocked.length === physicsList.length;
   state.isRolling = true;
   rollElapsed = 0;
   settleHold = 0;
   rightingCountdown = -1;
 
-  const spawnSlots = getSlotPositions(physicsList.length);
+  const spawnSlots = getSlotPositions(unlocked.length);
   for (let i = spawnSlots.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [spawnSlots[i], spawnSlots[j]] = [spawnSlots[j], spawnSlots[i]];
@@ -906,22 +932,41 @@ export function triggerPhysicsRoll(isAutoReroll = false) {
   const maxX = trayW * 0.5 - DIE_SIZE * 0.72;
   const maxZ = trayD * 0.5 - DIE_SIZE * 0.72;
 
-  physicsList.forEach((p, idx) => {
+  let rollIdx = 0;
+  physicsList.forEach(p => {
+    const shouldRoll = fullBoard || !p.die.inRack;
+    p.flipAnim = null;
+    p.nudgeCount = 0;
+
+    if (!shouldRoll) {
+      // Keep locked dice safely parked and non-colliding while unlocked dice tumble
+      p.settled = true;
+      p.rolledThisTurn = false;
+      p.body.type = CANNON.Body.STATIC;
+      p.body.collisionResponse = false;
+      p.body.velocity.set(0, 0, 0);
+      p.body.angularVelocity.set(0, 0, 0);
+      p.body.sleep();
+      return;
+    }
+
     p.die.inRack = false;
     p.die.marked = false;
-    p.flipAnim = null;
+    p.die.wildLetter = null;
     p.settled = false;
-    p.nudgeCount = 0;
+    p.rolledThisTurn = true;
 
     p.body.type = CANNON.Body.DYNAMIC;
     p.body.mass = 1.0;
+    p.body.collisionResponse = true;
     p.body.updateMassProperties();
     p.body.wakeUp();
 
-    const s = spawnSlots[idx];
+    const s = spawnSlots[rollIdx] || { x: 0, z: 0 };
     const sx = THREE.MathUtils.clamp(s.x + (Math.random() - 0.5) * 0.35, -maxX, maxX);
     const sz = THREE.MathUtils.clamp(s.z + (Math.random() - 0.5) * 0.35, -maxZ, maxZ);
-    const sy = 1.9 + idx * 0.24 + Math.random() * 0.65;
+    const sy = 1.85 + rollIdx * 0.22 + Math.random() * 0.55;
+    rollIdx++;
 
     p.body.position.set(sx, sy, sz);
     p.body.quaternion.setFromEuler(
@@ -940,8 +985,8 @@ export function triggerPhysicsRoll(isAutoReroll = false) {
     );
   });
 
-  sfx.playRattle(physicsList.length);
-  state.rackIds = [];
+  sfx.playRattle(unlocked.length);
+  if (fullBoard) state.rackIds = [];
   syncDieClasses();
   renderRack();
   updateHUD();
@@ -1106,15 +1151,19 @@ export function physicsStep(ts) {
         }
       }
 
-      alive.forEach(p => {
-        tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
-        const { faceIdx } = detectTopFaceFromQuat(tmpQuat);
-        p.die.topFace = faceIdx;
+      const rolledIndices = [];
+      alive.forEach((p, idx) => {
+        if (p.rolledThisTurn !== false) {
+          tmpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+          const { faceIdx } = detectTopFaceFromQuat(tmpQuat);
+          p.die.topFace = faceIdx;
+          rolledIndices.push(idx);
+          const euler = new THREE.Euler().setFromQuaternion(tmpQuat, 'YXZ');
+          const flat = getTargetQuaternionForFace(faceIdx, euler.y);
+          p.body.quaternion.set(flat.x, flat.y, flat.z, flat.w);
+        }
         p.settled = true;
-
-        const euler = new THREE.Euler().setFromQuaternion(tmpQuat, 'YXZ');
-        const flat = getTargetQuaternionForFace(faceIdx, euler.y);
-        p.body.quaternion.set(flat.x, flat.y, flat.z, flat.w);
+        p.rolledThisTurn = false;
         p.body.position.y = DIE_HALF;
         p.body.velocity.set(0, 0, 0);
         p.body.angularVelocity.set(0, 0, 0);
@@ -1122,15 +1171,15 @@ export function physicsStep(ts) {
         syncVisualToBody(p);
       });
 
-      rightingCountdown = 0.95;
+      rightingCountdown = 0.85;
 
       syncDieClasses();
       renderRack();
       updateHUD();
       saveRun();
 
-      // Smart post-roll picking of required marked dice (or free auto-reroll if zero combos)
-      assignSmartMarksOrAutoReroll(alive);
+      // Assign exciting Gold ★ bonus dice to newly rolled dice (preserving any locked gold dice)
+      assignGoldBonusesOrAutoReroll(alive, rolledIndices, lastRollWasFull);
     }
   }
 

@@ -1,27 +1,27 @@
 // Step-by-step interactive tutorial overlay with Skip button
 
-import { sfx } from './audio.js?v=2.0.0';
+import { sfx } from './audio.js?v=3.0.0';
 
 const STEPS = [
   {
     emoji: '🎲',
     title: 'Welcome to Clatter!',
-    html: 'Beat <strong>8 escalating rounds</strong> using <strong>7 wooden letter dice</strong> with classic Scrabble letter scores (including a <strong>QU</strong> die!). You have <strong>4 turns</strong> per round to hit the score target.'
+    html: 'Beat <strong>5 escalating rounds</strong> by spelling big words with <strong>7 friendly wooden dice</strong> — then push into <strong>Endless Mode</strong> for high scores!<ul><li>You get <strong>4 turns</strong> and a shared pool of <strong>6 rerolls</strong> per round.</li><li>Spare turns carry over up to <strong>+2 bonus rerolls</strong> into the next round!</li></ul>'
   },
   {
-    emoji: '🔤',
-    title: 'Spell Long Words',
-    html: 'Tap dice in the tray to add them to your <strong>Word Rack</strong> (drag dice on the felt to arrange them without rerolling).<ul><li>Tap any tile in the rack to remove it <strong>and later letters</strong>.</li><li><strong>Longer words multiply faster</strong> — using all 7 dice earns a huge Full Tray Bonus!</li><li><strong>QU</strong> counts as 2 letters and 10 Scrabble points.</li></ul>'
+    emoji: '🔒',
+    title: 'Lock & Chase Long Words',
+    html: 'Tap dice in the tray to <strong>LOCK</strong> them into your Word Rack, then tap <strong>ROLL</strong> to reroll only the rest!<ul><li>Tap any tile in your rack to unlock just that die.</li><li><strong>5+ letter words</strong> build a <strong>🔥 Hot Streak</strong> (+1× Mult per streak!).</li><li><strong>6+ letter words</strong> refund <strong>+1 Reroll</strong> — and 7+ dice trigger a huge <strong>✦ Full Tray Bonus</strong>!</li></ul>'
   },
   {
     emoji: '★',
-    title: 'Marked Dice (Rounds 3–8)',
-    html: 'After Rounds 1–2, gold-highlighted <strong>★ dice</strong> appear after each roll and <strong>must be included</strong> in your submitted word:<ul><li><strong>Rounds 1–2:</strong> Free long words (no marks).</li><li><strong>Rounds 3–4:</strong> Use <strong>1 marked ★ die</strong>.</li><li><strong>Rounds 5–6:</strong> Use <strong>2 marked ★ dice</strong>.</li><li><strong>Rounds 7–8:</strong> Use <strong>3 marked ★ dice</strong>.</li></ul>'
+    title: 'Gold ★ Bonus & Wild ? Dice',
+    html: 'Two special boosts help you craft huge words:<ul><li><strong>Gold ★ Dice</strong> are an optional <strong>+2× Mult BONUS</strong> whenever you weave them into your word (never mandatory!).</li><li><strong>Purple Wild ?</strong> faces let you pick <strong>any letter A–Z</strong> to complete a monster word!</li></ul>'
   },
   {
-    emoji: '🔄',
-    title: 'Full-Board Rerolls & Dictionary',
-    html: 'You get <strong>4 full-board rerolls</strong> every turn:<ul><li>Tap <strong>ROLL ALL</strong> or give your phone a <strong>firm shake</strong> to reroll all 7 dice and get fresh marks.</li><li>Marks are smartly chosen after each roll so every board stays playable.</li><li>Words validate against the <strong>British Scrabble Dictionary</strong> on submit, with definitions shown above the tray.</li></ul>'
+    emoji: '⚡',
+    title: 'Pick Upgrades Between Rounds',
+    html: 'After clearing each round, choose <strong>1 of 3 powerful upgrades</strong> — extra Wild ? faces, more Gold ★ dice, an 8th die, extra rerolls, or long-word multipliers.<ul><li>Words check against the <strong>British Scrabble Dictionary</strong> on submit (or toggle <strong>DICT: FREE</strong> anytime).</li></ul>'
   }
 ];
 

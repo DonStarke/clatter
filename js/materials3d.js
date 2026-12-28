@@ -195,6 +195,20 @@ function drawWoodBackdrop(ctx, size) {
   }
 }
 
+function drawWildBackdrop(ctx, size) {
+  const g = ctx.createLinearGradient(0, 0, size, size);
+  g.addColorStop(0, '#7c3aed');
+  g.addColorStop(0.5, '#5b21b6');
+  g.addColorStop(1, '#3b0764');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * size;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(253, 224, 71, 0.08)' : 'rgba(196, 181, 253, 0.08)';
+    ctx.fillRect(x, 0, 1 + Math.random() * 3, size);
+  }
+}
+
 export function getDieFaceTexture(letter, pts) {
   const key = `${letter}:${pts}`;
   if (faceTexCache.has(key)) return faceTexCache.get(key);
@@ -202,47 +216,66 @@ export function getDieFaceTexture(letter, pts) {
   const size = 512;
   const c = makeCanvas(size, size);
   const ctx = c.getContext('2d');
+  const isWild = letter === '?';
 
-  drawWoodBackdrop(ctx, size);
+  if (isWild) {
+    drawWildBackdrop(ctx, size);
+  } else {
+    drawWoodBackdrop(ctx, size);
+  }
 
   // Carved inner bevel frame
   const pad = 28;
   drawRoundedRect(ctx, pad, pad, size - pad * 2, size - pad * 2, 46);
-  ctx.strokeStyle = 'rgba(72, 36, 12, 0.45)';
+  ctx.strokeStyle = isWild ? 'rgba(253, 224, 71, 0.72)' : 'rgba(72, 36, 12, 0.45)';
   ctx.lineWidth = 10;
   ctx.stroke();
   drawRoundedRect(ctx, pad + 6, pad + 6, size - (pad + 6) * 2, size - (pad + 6) * 2, 40);
-  ctx.strokeStyle = 'rgba(255, 232, 190, 0.28)';
+  ctx.strokeStyle = isWild ? 'rgba(233, 213, 255, 0.4)' : 'rgba(255, 232, 190, 0.28)';
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  const ink = '#241105';
-  const highlight = 'rgba(255,244,214,0.42)';
+  if (isWild) {
+    ctx.font = '900 280px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(30, 10, 60, 0.65)';
+    ctx.fillText('?', size * 0.5, size * 0.44 + 10);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('?', size * 0.5, size * 0.44);
 
-  // Main carved letter (scale cleanly for 'QU' digraph so it sits above the point value)
-  const isDigraph = String(letter).length > 1;
-  const fontSize = isDigraph ? 212 : 286;
-  const centerY = isDigraph ? size * 0.46 : size * 0.5;
+    ctx.font = '900 66px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    ctx.fillStyle = '#e9d5ff';
+    ctx.fillText('WILD', size * 0.5, size * 0.83);
+  } else {
+    const ink = '#241105';
+    const highlight = 'rgba(255,244,214,0.42)';
 
-  ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+    // Main carved letter (scale cleanly for 'QU' digraph so it sits above the point value)
+    const isDigraph = String(letter).length > 1;
+    const fontSize = isDigraph ? 212 : 286;
+    const centerY = isDigraph ? size * 0.46 : size * 0.5;
 
-  ctx.fillStyle = highlight;
-  ctx.fillText(letter, size * 0.5, centerY + 8);
-  ctx.fillStyle = ink;
-  ctx.fillText(letter, size * 0.5, centerY);
+    ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-  // Corner Scrabble point value
-  ctx.font = '900 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = highlight;
-  ctx.fillText(String(pts), size - 56, size - 52);
-  ctx.fillStyle = ink;
-  ctx.globalAlpha = 0.86;
-  ctx.fillText(String(pts), size - 56, size - 56);
-  ctx.globalAlpha = 1;
+    ctx.fillStyle = highlight;
+    ctx.fillText(letter, size * 0.5, centerY + 8);
+    ctx.fillStyle = ink;
+    ctx.fillText(letter, size * 0.5, centerY);
+
+    // Corner Scrabble point value
+    ctx.font = '900 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = highlight;
+    ctx.fillText(String(pts), size - 56, size - 52);
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = 0.86;
+    ctx.fillText(String(pts), size - 56, size - 56);
+    ctx.globalAlpha = 1;
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

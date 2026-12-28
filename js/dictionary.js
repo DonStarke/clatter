@@ -67,7 +67,7 @@ export function initDictionary() {
 
 /**
  * Finds all valid unused CSW24 words that can be formed from the given die faces
- * (supporting both single-letter faces and the 'QU' digraph face).
+ * (supporting single-letter faces, the 'QU' digraph, and Wild '?' faces).
  */
 function findPlayableWordsForFaces(faces, excludedWords = []) {
   if (!wordSet || !shortWordMasks || shortWords.length === 0) return null;
@@ -75,12 +75,16 @@ function findPlayableWordsForFaces(faces, excludedWords = []) {
 
   const singleCounts = new Uint8Array(26);
   let quCount = 0;
+  let wildCount = 0;
   let handMask = 0;
   let maxLen = 0;
 
   for (let i = 0; i < faces.length; i++) {
     const token = String(faces[i] || '').toUpperCase();
-    if (token === 'QU') {
+    if (token === '?') {
+      wildCount++;
+      maxLen += 1;
+    } else if (token === 'QU') {
       quCount++;
       handMask |= (1 << 16) | (1 << 20); // Q and U
       maxLen += 2;
@@ -102,33 +106,29 @@ function findPlayableWordsForFaces(faces, excludedWords = []) {
   const found = [];
 
   for (let i = 0; i < shortWords.length; i++) {
-    if ((shortWordMasks[i] & ~handMask) !== 0) continue;
+    if (wildCount === 0 && (shortWordMasks[i] & ~handMask) !== 0) continue;
     const w = shortWords[i];
     if (w.length > maxLen) continue;
     if (excluded && excluded.has(w)) continue;
 
     let usedQu = 0;
+    let usedWild = 0;
     let ok = true;
     touched.length = 0;
 
     for (let j = 0; j < w.length; j++) {
       const ch = w[j];
-      if (ch === 'Q') {
-        if (j + 1 >= w.length || w[j + 1] !== 'U') {
-          ok = false;
-          break;
-        }
+      if (ch === 'Q' && j + 1 < w.length && w[j + 1] === 'U' && usedQu < quCount) {
         usedQu++;
-        if (usedQu > quCount) {
-          ok = false;
-          break;
-        }
         j++; // consume the U paired with Q
-      } else {
-        const c = ch.charCodeAt(0) - 65;
-        wc[c]++;
-        touched.push(c);
-        if (wc[c] > singleCounts[c]) {
+        continue;
+      }
+      const c = ch.charCodeAt(0) - 65;
+      wc[c]++;
+      touched.push(c);
+      if (wc[c] > singleCounts[c]) {
+        usedWild++;
+        if (usedWild > wildCount) {
           ok = false;
           break;
         }
@@ -194,61 +194,63 @@ function pickRandomIndices(n, k) {
 }
 
 /**
- * Smart post-roll mark picker.
- * Given the 7 rolled die faces and how many dice must be marked (0..3),
- * returns { playable: boolean, indices: number[], wordCount: number }.
- *
- * - Picks from combinations guaranteed to have healthy playable word options
- *   (preferring >= 5 words of 4+ letters and >= 10 total words, gracefully stepping down).
- * - If dictionary is unavailable or in free mode, returns random indices and playable: true.
+ * Picks friendly, exciting Gold ★ Bonus Dice indices from `eligibleIndices`.
+ * Never blocks play; biases toward letters that participate in rich 4+ letter words
+ * (and treats Wild '?' faces as high-excitement gold candidates too!).
  */
-export function pickSmartMarkedIndices(faces, markCount, excludedWords = [], useDict = true) {
+export function pickBonusGoldIndices(faces, goldCount, eligibleIndices = null, excludedWords = [], useDict = true) {
   const n = Array.isArray(faces) ? faces.length : 0;
-  const k = Math.max(0, Math.min(markCount || 0, n));
-  if (n < 2) return { playable: false, indices: [], wordCount: 0 };
+  const eligible = Array.isArray(eligibleIndices)
+    ? eligibleIndices.filter(i => i >= 0 && i < n)
+    : Array.from({ length: n }, (_, i) => i);
+  const k = Math.max(0, Math.min(goldCount || 0, eligible.length));
+  if (n < 2) return { playable: false, indices: [] };
+  if (k === 0) return { playable: true, indices: [] };
+
+  const pickRandomEligible = () => {
+    const pool = eligible.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, k);
+  };
 
   if (!useDict || !wordSet || !shortWordMasks || shortWords.length === 0) {
-    return { playable: true, indices: pickRandomIndices(n, k), wordCount: -1 };
+    return { playable: true, indices: pickRandomEligible() };
   }
 
   const normalized = faces.map(f => String(f || '').toUpperCase());
   const found = findPlayableWordsForFaces(normalized, excludedWords);
   if (!found || found.length === 0) {
-    return { playable: false, indices: [], wordCount: 0 };
+    return { playable: false, indices: [] };
   }
 
-  if (k === 0) {
-    return { playable: true, indices: [], wordCount: found.length };
-  }
-
-  const combos = getIndexCombos(n, k);
-  const scored = [];
-  for (let i = 0; i < combos.length; i++) {
-    const combo = combos[i];
-    const req = combo.map(idx => normalized[idx]);
-    let total = 0;
-    let len4 = 0;
+  // Score each eligible die by how many 4+ letter words can use it
+  const scores = eligible.map(idx => {
+    const tok = normalized[idx];
+    if (tok === '?') return { idx, score: 40 };
+    let score = 0;
     for (let j = 0; j < found.length; j++) {
-      if (wordUsesRequiredTokens(found[j], req)) {
-        total++;
-        if (found[j].word.length >= 4) len4++;
+      const entry = found[j];
+      if (wordUsesRequiredTokens(entry, [tok])) {
+        score += entry.word.length >= 5 ? 3 : (entry.word.length >= 4 ? 2 : 1);
       }
     }
-    if (total > 0) scored.push({ combo, total, len4 });
+    return { idx, score };
+  });
+
+  // Prefer playable dice (score > 0), with gentle randomness so variety stays fresh
+  let candidates = scores.filter(s => s.score >= 6);
+  if (candidates.length < k) candidates = scores.filter(s => s.score > 0);
+  if (candidates.length < k) candidates = scores;
+
+  const pool = candidates.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-
-  if (scored.length === 0) {
-    return { playable: false, indices: [], wordCount: 0 };
-  }
-
-  // Prefer combinations with rich human-friendly word choices
-  let pool = scored.filter(s => s.len4 >= 5 && s.total >= 10);
-  if (!pool.length) pool = scored.filter(s => s.len4 >= 2 && s.total >= 5);
-  if (!pool.length) pool = scored.filter(s => s.total >= 3);
-  if (!pool.length) pool = scored;
-
-  const chosen = pool[Math.floor(Math.random() * pool.length)];
-  return { playable: true, indices: chosen.combo, wordCount: chosen.total };
+  return { playable: true, indices: pool.slice(0, k).map(c => c.idx) };
 }
 
 /**

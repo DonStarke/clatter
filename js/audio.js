@@ -227,6 +227,43 @@ export class SoundFX {
     this.vibe(10);
   }
 
+  playWildPick() {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    [587.33, 880].forEach((f, i) => {
+      const t = now + i * 0.045;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.18);
+    });
+    this.vibe(10);
+  }
+
+  playPerkPick() {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      const t = now + i * 0.055;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.26);
+    });
+    this.vibe([14, 20, 28]);
+  }
+
   playVictory() {
     if (this.muted) return;
     this.unlock();
